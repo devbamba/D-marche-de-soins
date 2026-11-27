@@ -341,6 +341,45 @@ async function refreshRecords(){
   visibleRecords=records.sort((a,b)=>b.savedAt.localeCompare(a.savedAt));
   window.dispatchEvent(new CustomEvent("demarche:records-updated",{detail:{records:visibleRecords}}));
 }
+function setSupervisorMode(enabled){
+  window.dispatchEvent(new CustomEvent("demarche:supervisor-mode",{detail:{enabled}}));
+  const button=$("#supervisorMode");
+  if(button) button.textContent=enabled?"Retour à mes dossiers":"Espace encadreur";
+  const heading=$("#recordsHeading");
+  if(heading) heading.textContent=enabled?"Espace encadreur":"Mes dossiers";
+}
+async function updateRecordReview(id,status,feedback=""){
+  const records=readRecords();
+  const record=records.find(item=>item.id===id);
+  if(!record) throw new Error("Ce dossier n’existe plus dans le stockage local.");
+  record.status=status;
+  record.feedback=feedback;
+  record.reviewedAt=new Date().toISOString();
+  localStorage.setItem(recordsKey(),JSON.stringify(records));
+  await refreshRecords();
+}
+async function submitRecord(id){
+  if(!window.confirm("Soumettre ce dossier à l’encadreur ? Vous pourrez encore le corriger s’il demande une modification.")) return;
+  try{
+    await updateRecordReview(id,"submitted","");
+    setAppMessage("Dossier soumis à l’encadreur.",true);
+  }catch(error){ setAppMessage(`Impossible de soumettre le dossier : ${error instanceof Error?error.message:"erreur inconnue"}`); }
+}
+async function requestRecordFeedback(id){
+  const feedback=window.prompt("Indiquez les corrections demandées :","");
+  if(feedback===null) return;
+  if(!feedback.trim()){ setAppMessage("Le commentaire ne peut pas être vide."); return; }
+  try{
+    await updateRecordReview(id,"revision",feedback.trim());
+    setAppMessage("Demande de correction envoyée à l’étudiant.",true);
+  }catch(error){ setAppMessage(`Impossible d’enregistrer le retour : ${error instanceof Error?error.message:"erreur inconnue"}`); }
+}
+async function validateRecord(id){
+  try{
+    await updateRecordReview(id,"validated","");
+    setAppMessage("Dossier validé.",true);
+  }catch(error){ setAppMessage(`Impossible de valider le dossier : ${error instanceof Error?error.message:"erreur inconnue"}`); }
+}
 function saveDraft(){
   try{
     const hasData=Object.keys(data).length>0;
@@ -548,7 +587,8 @@ function cleanRecord(r){
   const allowed=allowedKeys(), values={};
   Object.keys(r.data).forEach(k=>{ if((allowed.has(k)||DYN_KEY.test(k))&&typeof r.data[k]==="string") values[k]=r.data[k]; });
   const title=typeof r.title==="string"&&r.title.trim()?r.title.trim().slice(0,200):"Dossier sans nom";
-  return {id:r.id.slice(0,100),title,data:values,savedAt:r.savedAt};
+  const status=["draft","submitted","revision","validated"].includes(r.status)?r.status:"draft";
+  return {id:r.id.slice(0,100),title,data:values,savedAt:r.savedAt,status,feedback:typeof r.feedback==="string"?r.feedback.slice(0,2000):"",reviewedAt:r.reviewedAt||null};
 }
 async function importRecords(file){
   try{
@@ -673,6 +713,14 @@ function reportMedicalRows(values){
 function fdt(v){ if(!v) return ""; const [d,t]=v.split("T"); return d.split("-").reverse().join("/")+(t?" "+t:""); }
 
 /* ===== 4. ÉVÉNEMENTS ===== */
+document.addEventListener("toggle",event=>{
+  const opened=event.target;
+  if(!(opened instanceof HTMLDetailsElement)||!opened.open) return;
+  document.querySelectorAll("details[open]").forEach(details=>{
+    if(details!==opened) details.open=false;
+  });
+},true);
+
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-open-app]")){
     closeLandingNavigation();
@@ -709,6 +757,14 @@ document.addEventListener("click",e=>{
       }
     }
     else if(recordButton.dataset.recordAction==="delete") deleteSavedRecord(recordButton.dataset.recordId);
+    else if(recordButton.dataset.recordAction==="submit") submitRecord(recordButton.dataset.recordId);
+    else if(recordButton.dataset.recordAction==="feedback") requestRecordFeedback(recordButton.dataset.recordId);
+    else if(recordButton.dataset.recordAction==="validate") validateRecord(recordButton.dataset.recordId);
+    return;
+  }
+  if(e.target.closest("#supervisorMode")){
+    const enabled=e.target.closest("#supervisorMode").textContent.includes("Espace");
+    setSupervisorMode(enabled);
     return;
   }
   if(e.target.closest("#newRecord")){
@@ -845,7 +901,16 @@ async function save(){
     const savedAt=new Date().toISOString();
     const title=[data.prenom,data.nom].filter(Boolean).join(" ")||"Dossier sans nom";
     const existingIndex=records.findIndex(record=>record.id===currentRecordId);
-    const record={id:currentRecordId||makeId(),title,data:{...data},savedAt};
+    const previous=existingIndex>=0?records[existingIndex]:null;
+    const record={
+      id:currentRecordId||makeId(),
+      title,
+      data:{...data},
+      savedAt,
+      status:previous?.status||"draft",
+      feedback:previous?.feedback||"",
+      reviewedAt:previous?.reviewedAt||null
+    };
     if(existingIndex>=0) records[existingIndex]=record;
     else records.push(record);
     localStorage.setItem(recordsKey(),JSON.stringify(records));

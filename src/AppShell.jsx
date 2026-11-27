@@ -124,6 +124,7 @@ export function AppShell({ onReady }) {
           </div>
           <div className="records-actions">
             <button type="button" className="btn alt" id="newRecord">Nouveau dossier</button>
+            <button type="button" className="btn alt" id="supervisorMode">Espace encadreur</button>
             <button type="button" className="btn alt" id="exportRecords">Sauvegarder (JSON)</button>
             <button type="button" className="btn alt" id="importRecords">Restaurer</button>
             <input type="file" id="importFile" accept=".json,application/json" className="hidden" aria-label="Choisir un fichier de sauvegarde"/>

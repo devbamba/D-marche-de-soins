@@ -316,6 +316,11 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .record-info,.record-actions{display:flex;align-items:center;gap:8px}
 .record-info{flex-direction:column;align-items:flex-start}
 .record-info small,.empty-records{color:var(--mute);font-size:.82rem}
+.record-status{display:inline-block;padding:3px 8px;border-radius:999px;font-size:.72rem;font-weight:700;background:var(--soft);color:var(--mute)}
+.status-submitted{background:#fff3cd;color:#8a6500}
+.status-revision{background:#fde2e1;color:#a22b28}
+.status-validated{background:#dff5e8;color:#176b3a}
+.record-feedback{max-width:520px!important;color:var(--acc)!important}
 .record-actions{flex-wrap:wrap}
 @media (max-width:560px){
   .records-heading{align-items:flex-start;flex-direction:column}
