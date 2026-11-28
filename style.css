@@ -328,6 +328,45 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .record-info{flex-direction:column;align-items:flex-start}
 .record-info small,.empty-records{color:var(--mute);font-size:.82rem}
 .record-status{display:inline-block;padding:3px 8px;border-radius:999px;font-size:.72rem;font-weight:700;background:var(--soft);color:var(--mute)}
+.student-dashboard{margin:0 0 18px;padding:16px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(135deg,var(--soft),var(--card))}
+.student-dashboard-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.student-dashboard-heading h3{margin:0;color:var(--ink);font-size:1.1rem}
+.student-dashboard-total{color:var(--mute);font-size:.8rem}
+.student-dashboard-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.student-dashboard-stats div{display:flex;flex-direction:column;gap:3px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.student-dashboard-stats strong{color:var(--acc);font-size:1.35rem;line-height:1}
+.student-dashboard-stats span{color:var(--mute);font-size:.76rem}
+.student-dashboard-stats .has-alert strong{color:var(--warn)}
+.student-dashboard-alert{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:12px;padding:10px 12px;border-left:4px solid var(--warn);border-radius:6px;background:var(--card);color:var(--ink);font-size:.82rem}
+.student-dashboard-alert span{color:var(--mute)}
+.auth-screen{display:grid;min-height:100vh;place-items:center;padding:24px;background:var(--bg)}
+.auth-card{width:min(100%,420px);padding:28px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 18px 45px #143b5014}
+.auth-logo{display:block;width:100px;height:auto;margin:0 auto 18px}
+.auth-card h1{margin:0;color:var(--ink);font-size:1.55rem}
+.auth-intro{margin:7px 0 20px;color:var(--mute);font-size:.88rem}
+.auth-card form{display:grid;gap:8px}
+.auth-card label{margin-top:7px;color:var(--mute);font-size:.8rem;font-weight:650}
+.auth-card input{background:var(--card)}
+.auth-message{margin:8px 0;color:var(--warn);font-size:.82rem}
+.auth-switch{display:block;margin:18px auto 0;border:0;background:none;color:var(--acc);font:inherit;font-size:.82rem;cursor:pointer}
+.auth-loading{display:grid;min-height:100vh;place-items:center;color:var(--mute);background:var(--bg)}
+.auth-logout{margin-left:auto;border:0;background:none;color:var(--mute);font:inherit;font-size:.8rem;cursor:pointer}
+.admin-panel{max-width:920px;margin:0 auto 18px;padding:18px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.admin-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
+.admin-heading h2{margin:0;color:var(--ink);font-size:1.35rem}
+.admin-count{color:var(--mute);font-size:.8rem}
+.admin-card{margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:9px;background:var(--soft)}
+.admin-card h3{margin:0 0 5px;color:var(--ink);font-size:1rem}
+.admin-card>p{margin:0 0 12px;color:var(--mute);font-size:.82rem}
+.admin-inline-form{display:flex;flex-wrap:wrap;gap:8px}
+.admin-inline-form input{flex:1;min-width:220px;background:var(--card)}
+.admin-assignment-form{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:8px}
+.admin-assignment-form label{grid-row:1;color:var(--mute);font-size:.78rem;font-weight:650}
+.admin-assignment-form select{grid-row:2;background:var(--card)}
+.admin-assignment-form .btn{grid-row:2}
+.admin-message{margin:0 0 12px;padding:10px 12px;border-left:4px solid var(--acc);background:var(--soft);color:var(--ink);font-size:.84rem}
+.admin-record-list{display:flex;flex-direction:column;gap:5px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);color:var(--mute);font-size:.8rem}
+.admin-record-list strong{color:var(--ink)}
 .status-submitted{background:#fff3cd;color:#8a6500}
 .status-revision{background:#fde2e1;color:#a22b28}
 .status-validated{background:#dff5e8;color:#176b3a}
@@ -343,6 +382,16 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .supervisor-record-field span{display:block;margin-bottom:3px;color:var(--mute);font-size:.72rem;text-transform:capitalize}
 .supervisor-record-field strong{display:block;color:var(--ink);font-size:.84rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .supervisor-readonly-note{margin:14px 0 0;color:var(--mute);font-size:.78rem}
+.supervisor-record-actions>:not(:first-child){display:none}
+.student-correction-file{margin:16px 0;padding:16px;border:2px solid var(--ok);border-radius:10px;background:var(--card)}
+.student-correction-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.student-correction-heading h3{margin:0;color:var(--ink);font-size:1.1rem}
+.readonly-badge{padding:4px 9px;border-radius:999px;background:var(--soft);color:var(--ok);font-size:.72rem;font-weight:750;white-space:nowrap}
+.student-correction-report{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:14px}
+.student-correction-report .print-report{max-height:520px;overflow:auto;padding:14px;background:#fff;color:#111;border:1px solid var(--line);font:10pt/1.4 Arial,sans-serif}
+.student-correction-comments{padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.student-correction-comments h4{margin:0 0 6px;color:var(--ink);font-size:.9rem}
+.student-correction-comments p{margin:0 0 14px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .supervisor-review-form{margin-top:16px;padding:14px;border-top:1px solid var(--line);background:var(--soft)}
 .supervisor-review-form h4{margin:0 0 12px;color:var(--ink);font-size:1rem}
 .supervisor-review-form label{display:block;margin:9px 0 4px;font-size:.8rem;font-weight:650;color:var(--mute)}
@@ -357,6 +406,11 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   .review-workflow-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .review-workflow-steps li:not(:last-child)::after{display:none}
   .supervisor-record-view-heading{align-items:flex-start;flex-direction:column}
+  .student-correction-heading{align-items:flex-start;flex-direction:column}
+  .student-correction-report{grid-template-columns:1fr}
+  .student-dashboard-stats{grid-template-columns:1fr}
+  .admin-assignment-form{grid-template-columns:1fr}
+  .admin-assignment-form label,.admin-assignment-form select,.admin-assignment-form .btn{grid-row:auto}
   .supervisor-record-fields{grid-template-columns:1fr}
 }
 

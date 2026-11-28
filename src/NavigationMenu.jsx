@@ -37,10 +37,15 @@ const groups = [
     id: "supervisor",
     title: "Espace encadreur",
     items: [{ label: "Dossiers des étudiants", view: "supervisor" }]
+  },
+  {
+    id: "admin",
+    title: "Administration",
+    items: [{ label: "Gérer les comptes", view: "admin" }]
   }
 ];
 
-export function NavigationMenu() {
+export function NavigationMenu({ role = "student" }) {
   const [openGroup, setOpenGroup] = useState(null);
   const [hoveredGroup, setHoveredGroup] = useState(null);
 
@@ -64,7 +69,7 @@ export function NavigationMenu() {
 
   return (
     <div className="menu-panel">
-      {groups.map(group => {
+      {groups.filter(group => role === "admin" ? group.id === "admin" : role === "supervisor" ? ["records", "supervisor"].includes(group.id) : group.id !== "supervisor").map(group => {
         const expanded = openGroup === group.id;
         const submenuId = `menu-submenu-${group.id}`;
         return (

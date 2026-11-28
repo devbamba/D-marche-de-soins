@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { LandingPage } from "./LandingPage.jsx";
 import { RecordsList } from "./RecordsList.jsx";
+import { AuthScreen } from "./AuthScreen.jsx";
+import { AdminPanel } from "./AdminPanel.jsx";
+import { supabase, supabaseConfigured } from "./lib/supabaseClient.js";
 
 const onboardingSteps = [
   {
@@ -24,20 +27,50 @@ const onboardingSteps = [
 export function AppShell({ onReady }) {
   const publicLanding = new URLSearchParams(window.location.search).get("landing") === "promo";
   const [view, setView] = useState("landing");
+  const [supervisorMode, setSupervisorMode] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState(null);
   const [onboardingError, setOnboardingError] = useState("");
+  const [authReady, setAuthReady] = useState(!supabaseConfigured);
+  const [session, setSession] = useState(null);
+  const [role, setRole] = useState("student");
 
   useEffect(() => {
-    if (publicLanding) return;
+    if (publicLanding || !supabaseConfigured) return;
+    let mounted = true;
+    async function loadSession(nextSession) {
+      if (!mounted) return;
+      setAuthReady(false);
+      setSession(nextSession);
+      if (nextSession) {
+        const {data: profile} = await supabase.from("profiles").select("role").eq("id", nextSession.user.id).maybeSingle();
+        if (mounted) setRole(profile?.role === "supervisor" ? "supervisor" : "student");
+      } else if (mounted) {
+        setRole("student");
+      }
+      if (mounted) setAuthReady(true);
+    }
+    supabase.auth.getSession().then(({data}) => loadSession(data.session));
+    const {data: subscription} = supabase.auth.onAuthStateChange((_event, nextSession) => { loadSession(nextSession); });
+    return () => {
+      mounted = false;
+      subscription.subscription.unsubscribe();
+    };
+  }, [publicLanding]);
+
+  useEffect(() => {
+    if (publicLanding || !authReady || (supabaseConfigured && !session)) return;
     const handleViewChange = event => {
       setView(event.detail.view);
     };
+    const handleSupervisorMode = event => setSupervisorMode(Boolean(event.detail?.enabled));
     window.addEventListener("demarche:view", handleViewChange);
-    onReady();
+    window.addEventListener("demarche:supervisor-mode", handleSupervisorMode);
+    onReady({role});
     return () => {
       window.removeEventListener("demarche:view", handleViewChange);
+      window.removeEventListener("demarche:supervisor-mode", handleSupervisorMode);
     };
-  }, [onReady, publicLanding]);
+  }, [onReady, publicLanding, authReady, session, role]);
 
   useEffect(() => {
     if (view === "records") document.querySelector("#recordsHeading")?.focus();
@@ -91,6 +124,9 @@ export function AppShell({ onReady }) {
     return <LandingPage publicOnly />;
   }
 
+  if (supabaseConfigured && !authReady) return <main className="auth-loading">Chargement de votre espace…</main>;
+  if (supabaseConfigured && !session) return <AuthScreen />;
+
   return (
     <>
       <LandingPage
@@ -109,6 +145,7 @@ export function AppShell({ onReady }) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.5-.04-.99-.12-1.47A7 7 0 0 1 13.47 3.12 9 9 0 0 0 12 3Z"/></svg>
           </button>
           <button type="button" className="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="nav" aria-label="Ouvrir le menu de navigation"><span className="menu-icon" aria-hidden="true"><span/><span/><span/></span></button>
+          {supabaseConfigured && <button type="button" className="auth-logout" onClick={() => supabase.auth.signOut()}>Déconnexion</button>}
           <div className="appearance-menu hidden" id="appearanceMenu" role="group" aria-label="Choisir le mode d’apparence">
             <button type="button" className="appearance-option" data-appearance="system">Selon l’appareil</button>
             <button type="button" className="appearance-option" data-appearance="light">Clair</button>
@@ -119,18 +156,18 @@ export function AppShell({ onReady }) {
         <button type="button" className="btn alt install-app hidden" id="installApp">Installer l’application</button>
         <section id="recordsPanel" className={`records-panel${view === "records" ? "" : " hidden"}`} aria-labelledby="recordsHeading">
           <div className="records-heading">
-            <h2 id="recordsHeading" tabIndex="-1">Mes travaux</h2>
-            <button type="button" className="btn alt" id="backToForm">Retour à la démarche</button>
+            <h2 id="recordsHeading" tabIndex="-1">{supervisorMode ? "Espace encadreur" : "Mes travaux"}</h2>
+            {!supervisorMode && <button type="button" className="btn alt" id="backToForm">Retour à la démarche</button>}
           </div>
-          <div className="records-actions">
-            <button type="button" className="btn alt" id="newRecord">Nouveau dossier</button>
-            <button type="button" className="btn alt" id="supervisorMode">Espace encadreur</button>
-            <button type="button" className="btn alt" id="exportRecords">Sauvegarder (JSON)</button>
-            <button type="button" className="btn alt" id="importRecords">Restaurer</button>
-            <input type="file" id="importFile" accept=".json,application/json" className="hidden" aria-label="Choisir un fichier de sauvegarde"/>
-          </div>
-          <p className="demo-warning compact">Stockage local à ce navigateur : les dossiers ne sont pas synchronisés entre appareils et peuvent être effacés en supprimant les données du navigateur.</p>
-          <section className="review-workflow" aria-labelledby="reviewWorkflowTitle">
+          {!supervisorMode && <>
+            <div className="records-actions">
+              <button type="button" className="btn alt" id="newRecord">Nouveau dossier</button>
+              <button type="button" className="btn alt" id="importRecords">Restaurer</button>
+              <input type="file" id="importFile" accept=".json,application/json" className="hidden" aria-label="Choisir un fichier de sauvegarde"/>
+            </div>
+            <p className="demo-warning compact">Stockage local à ce navigateur : les dossiers ne sont pas synchronisés entre appareils et peuvent être effacés en supprimant les données du navigateur.</p>
+          </>}
+          <section className="review-workflow hidden" aria-labelledby="reviewWorkflowTitle">
             <div className="review-workflow-heading">
               <div>
                 <p className="workflow-kicker">Suivi pédagogique</p>
@@ -147,9 +184,10 @@ export function AppShell({ onReady }) {
           </section>
           <div id="recordsList"><RecordsList/></div>
         </section>
+        <div className={view === "admin" ? "" : "hidden"}><AdminPanel/></div>
         <div id="msg" className="msg" role="alert"/>
         <div id="status" className="status" role="status"/>
-        <div id="form" className={view === "records" ? "hidden" : ""}/>
+        <div id="form" className={view === "records" || view === "admin" ? "hidden" : ""}/>
         <pre id="out" className="hidden"/>
         <section id="pdfPreview" className="pdf-preview hidden" aria-labelledby="pdfPreviewHeading">
           <div className="pdf-preview-toolbar">

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { NavigationMenu } from "./src/NavigationMenu.jsx";
 import { WizardScreen } from "./src/WizardScreen.jsx";
 import { ReportPreview } from "./src/ReportPreview.jsx";
+import { supabase, supabaseConfigured } from "./src/lib/supabaseClient.js";
 import { DRAFT_KEY, RECORDS_KEY, migrateAccountLocalData } from "./src/lib/localData.js";
 
 /* ===== 1. CONFIGURATION : on modifie les champs ici, l’affichage suit ===== */
@@ -77,6 +78,7 @@ let navigationCloseTimer = null;
 let navigationRoot = null;
 let navigationResetKey = 0;
 let wizardRoot = null;
+let appRole = "student";
 let reportRoot = null;
 let visibleRecords = [];
 let supervisorViewActive = false;
@@ -138,7 +140,7 @@ function closeNavigationMenu({restoreFocus=false}={}){
   nav.classList.remove("is-open");
   nav.inert=true;
   nav.setAttribute("aria-hidden","true");
-  if(navigationRoot) navigationRoot.render(createElement(NavigationMenu,{key:++navigationResetKey}));
+  if(navigationRoot) navigationRoot.render(createElement(NavigationMenu,{key:++navigationResetKey,role:appRole}));
   navigationCloseTimer=window.setTimeout(()=>{
     if(!nav.classList.contains("is-open")) nav.classList.add("hidden");
     navigationCloseTimer=null;
@@ -180,6 +182,12 @@ function setAppMessage(text,ok=false,kind=""){
   m.classList.toggle("ok",ok&&!!text);
   if(kind) m.dataset.kind=kind; else delete m.dataset.kind;
 }
+function readableError(error,fallback="erreur inconnue"){
+  if(error&&typeof error.message==="string"&&error.message.trim()) return error.message;
+  if(error&&typeof error.details==="string"&&error.details.trim()) return error.details;
+  if(error&&typeof error.hint==="string"&&error.hint.trim()) return error.hint;
+  return fallback;
+}
 function migrateActiveAccountData(){
   const userId=sessionStorage.getItem("demarcheSoins.demo.user");
   if(!userId) return;
@@ -199,7 +207,7 @@ function build(){
   $("#nav").inert=true;
   $("#nav").setAttribute("aria-hidden","true");
   navigationRoot=createRoot($("#nav"));
-  navigationRoot.render(createElement(NavigationMenu));
+  navigationRoot.render(createElement(NavigationMenu,{role:appRole}));
   migrateHistoryTemplate();
   syncHistoryTemplate();
   setupWizard();
@@ -230,7 +238,8 @@ function setupWizard(){
     formProps,
     actions:[
       createElement("button",{type:"button",className:"btn alt",id:"exportPdf",key:"export"},"Exporter le dossier en PDF"),
-      createElement("button",{type:"button",className:"btn",id:"save",key:"save"},"Enregistrer le dossier")
+      createElement("button",{type:"button",className:"btn alt",id:"save",key:"save"},"Enregistrer le dossier"),
+      createElement("button",{type:"button",className:"btn",id:"submitFinal",key:"submit"},"Envoyer à l’encadreur")
     ],
     onStepChange:setWizardStep
   }));
@@ -337,7 +346,27 @@ const HINTS = {
   apprendre:["Concentration, mémoire, vue, audition, niveau de conscience, fatigue limitant l’apprentissage","Motivation, compréhension de la maladie, anxiété, ouverture à l’éducation","Niveau d’instruction, langue, connaissances sur la maladie et le traitement, rôle de l’entourage"]
 };
 async function refreshRecords(){
-  const records=readRecords();
+  let records=readRecords();
+  if(supabaseConfigured){
+    const {data:{user}}=await supabase.auth.getUser();
+    if(user){
+      const {data:remoteRecords,error}=await supabase.from("records").select("*").or(`student_id.eq.${user.id},supervisor_id.eq.${user.id}`).order("updated_at",{ascending:false});
+      if(error) throw error;
+      records=(remoteRecords||[]).map(remoteRecord=>({
+        id:remoteRecord.id,
+        title:remoteRecord.title,
+        data:remoteRecord.data||{},
+        savedAt:remoteRecord.updated_at||remoteRecord.created_at,
+        status:remoteRecord.status||"draft",
+        correction:remoteRecord.correction||"",
+        sectionCorrections:remoteRecord.section_corrections||{},
+        feedback:remoteRecord.feedback||"",
+        note:remoteRecord.note??"",
+        reviewedAt:remoteRecord.reviewed_at||null
+      }));
+      localStorage.setItem(recordsKey(),JSON.stringify(records));
+    }
+  }
   if(!Array.isArray(records)) throw new Error("La liste des dossiers locaux est illisible.");
   visibleRecords=records.sort((a,b)=>b.savedAt.localeCompare(a.savedAt));
   window.dispatchEvent(new CustomEvent("demarche:records-updated",{detail:{records:visibleRecords}}));
@@ -358,6 +387,10 @@ async function updateRecordReview(id,status,feedback=undefined,note=undefined){
   if(feedback!==undefined) record.feedback=feedback;
   if(note!==undefined) record.note=note;
   record.reviewedAt=new Date().toISOString();
+  if(supabaseConfigured){
+    const {error}=await supabase.from("records").update({status,feedback:feedback===undefined?record.feedback:feedback,note:note===undefined?record.note||null:note,reviewed_at:record.reviewedAt,updated_at:record.reviewedAt}).eq("id",id);
+    if(error) throw error;
+  }
   localStorage.setItem(recordsKey(),JSON.stringify(records));
   await refreshRecords();
 }
@@ -368,7 +401,7 @@ function openSupervisorRecord(id){
     window.dispatchEvent(new CustomEvent("demarche:supervisor-record-selected",{detail:{record}}));
   }catch(error){ setAppMessage(`Impossible de consulter le dossier : ${error instanceof Error?error.message:"données illisibles"}`); }
 }
-async function saveSupervisorReview({action,id,correction,comment,note}){
+async function saveSupervisorReview({action,id,correction,comment,note,sectionCorrections}){
   try{
     const records=readRecords();
     const record=records.find(item=>item.id===id);
@@ -376,21 +409,34 @@ async function saveSupervisorReview({action,id,correction,comment,note}){
     const parsedNote=note===""?"":Number(String(note).replace(",","."));
     if(parsedNote!==""&&(!Number.isFinite(parsedNote)||parsedNote<0||parsedNote>20)) throw new Error("La note doit être comprise entre 0 et 20.");
     record.correction=String(correction||"").trim();
+    record.sectionCorrections=sectionCorrections&&typeof sectionCorrections==="object"&&!Array.isArray(sectionCorrections)?sectionCorrections:{};
     record.feedback=String(comment||"").trim();
     record.note=parsedNote;
     record.status=action==="return"?"revision":record.status||"submitted";
     record.reviewedAt=new Date().toISOString();
+    if(supabaseConfigured){
+      const {error}=await supabase.from("records").update({status:record.status,correction:record.correction,section_corrections:record.sectionCorrections,feedback:record.feedback,note:record.note===""?null:record.note,reviewed_at:record.reviewedAt,updated_at:record.reviewedAt}).eq("id",id);
+      if(error) throw error;
+    }
     localStorage.setItem(recordsKey(),JSON.stringify(records));
     await refreshRecords();
+    if(action==="return") exportOneRecord(id,"Travail corrigé téléchargé : transmettez-le à l’étudiant.");
     setAppMessage(action==="return"?"Correction enregistrée et dossier renvoyé à l’étudiant.":"Correction enregistrée dans le dossier.",true);
   }catch(error){ setAppMessage(`Impossible d’enregistrer la correction : ${error instanceof Error?error.message:"erreur inconnue"}`); }
 }
 window.addEventListener("demarche:review-action", event => saveSupervisorReview(event.detail));
 async function submitRecord(id){
-  if(!window.confirm("Envoyer ce dossier à l’encadreur ? Il sera marqué comme soumis et un fichier sera téléchargé : transmettez-le à votre encadreur (WhatsApp, e-mail). Vous pourrez encore le corriger s’il demande une modification.")) return;
+  if(!window.confirm("Avez-vous bien vérifié votre travail ? Cliquez sur OK pour l’envoyer à votre encadreur.")) return;
   try{
     await updateRecordReview(id,"submitted","");
     exportOneRecord(id,"Dossier soumis. Fichier téléchargé : transmettez-le à votre encadreur (WhatsApp, e-mail).");
+  }catch(error){ setAppMessage(`Impossible de soumettre le dossier : ${error instanceof Error?error.message:"erreur inconnue"}`); }
+}
+async function submitCurrentRecord(){
+  if(!validateData()) return;
+  try{
+    await save();
+    if(currentRecordId) await submitRecord(currentRecordId);
   }catch(error){ setAppMessage(`Impossible de soumettre le dossier : ${error instanceof Error?error.message:"erreur inconnue"}`); }
 }
 async function requestRecordFeedback(id){
@@ -657,7 +703,7 @@ function exportOneRecord(id,message){
   }
 }
 function recordSignature(r){
-  return JSON.stringify([r.title,r.data,r.savedAt,r.status,r.correction||"",r.feedback||"",r.note===undefined?"":r.note,r.reviewedAt||null]);
+  return JSON.stringify([r.title,r.data,r.savedAt,r.status,r.correction||"",r.sectionCorrections||{},r.feedback||"",r.note===undefined?"":r.note,r.reviewedAt||null]);
 }
 function mergeRecords(current,incoming){
   /* Le contenu vient de la version enregistrée le plus récemment ; le suivi de l'encadreur (statut, correction, commentaire, note) vient de la révision la plus récente. */
@@ -665,7 +711,7 @@ function mergeRecords(current,incoming){
   const reviewSource=(incoming.reviewedAt||"")>(current.reviewedAt||"")?incoming:current;
   return {
     id:dataSource.id,title:dataSource.title,data:dataSource.data,savedAt:dataSource.savedAt,
-    status:reviewSource.status,correction:reviewSource.correction,feedback:reviewSource.feedback,
+    status:reviewSource.status,correction:reviewSource.correction,sectionCorrections:reviewSource.sectionCorrections||{},feedback:reviewSource.feedback,
     note:reviewSource.note,reviewedAt:reviewSource.reviewedAt
   };
 }
@@ -684,7 +730,10 @@ function cleanRecord(r){
   const title=typeof r.title==="string"&&r.title.trim()?r.title.trim().slice(0,200):"Dossier sans nom";
   const status=["draft","submitted","revision","validated"].includes(r.status)?r.status:"draft";
   const note=typeof r.note==="number"&&r.note>=0&&r.note<=20?r.note:"";
-  return {id:r.id.slice(0,100),title,data:values,savedAt:r.savedAt,status,correction:typeof r.correction==="string"?r.correction.slice(0,5000):"",feedback:typeof r.feedback==="string"?r.feedback.slice(0,2000):"",note,reviewedAt:r.reviewedAt||null};
+  const sectionCorrections=r.sectionCorrections&&typeof r.sectionCorrections==="object"&&!Array.isArray(r.sectionCorrections)
+    ? Object.fromEntries(Object.entries(r.sectionCorrections).filter(([, value]) => typeof value==="string").map(([key, value]) => [String(key).slice(0,60), value.slice(0,3000)]))
+    : {};
+  return {id:r.id.slice(0,100),title,data:values,savedAt:r.savedAt,status,correction:typeof r.correction==="string"?r.correction.slice(0,5000):"",sectionCorrections,feedback:typeof r.feedback==="string"?r.feedback.slice(0,2000):"",note,reviewedAt:r.reviewedAt||null};
 }
 async function importRecords(file){
   try{
@@ -876,6 +925,7 @@ document.addEventListener("click",e=>{
     return;
   }
   if(e.target.closest("#backToForm")){ setRecordsView(false); return; }
+  if(e.target.closest("#submitFinal")){ submitCurrentRecord(); return; }
   if(e.target.closest("#exportRecords")){ exportRecords(); return; }
   if(e.target.closest("#importRecords")){ $("#importFile").click(); return; }
   if(e.target.closest("#installApp")){ installApp(); return; }
@@ -934,10 +984,11 @@ document.addEventListener("click",e=>{
   if(!e.target.closest(".appearance-menu")&&!e.target.closest("[data-appearance-toggle]")) closeAppearanceMenu();
   const t=e.target.closest("button");
   if(!t) return;
-  if(t.dataset.view==="records"||t.dataset.view==="supervisor"){
+    if(t.dataset.view==="records"||t.dataset.view==="supervisor"||t.dataset.view==="admin"){
     closeNavigationMenu();
-    setSupervisorMode(t.dataset.view==="supervisor");
-    setRecordsView(true);
+      setSupervisorMode(t.dataset.view==="supervisor" && (appRole==="supervisor" || appRole==="admin"));
+      window.dispatchEvent(new CustomEvent("demarche:view",{detail:{view:t.dataset.view==="admin"?"admin":"records"}}));
+      if(t.dataset.view!=="admin") setRecordsView(true);
     return;
   }
   if(t.dataset.go!==undefined){
@@ -1011,10 +1062,30 @@ async function save(){
       savedAt,
       status:previous?.status||"draft",
       correction:previous?.correction||"",
+      sectionCorrections:previous?.sectionCorrections||{},
       feedback:previous?.feedback||"",
       note:previous?.note??"",
       reviewedAt:previous?.reviewedAt||null
     };
+    if(supabaseConfigured){
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user) throw new Error("Votre session a expiré. Reconnectez-vous.");
+      const {error}=await supabase.from("records").upsert({
+        id:record.id,
+        student_id:user.id,
+        title:record.title,
+        data:record.data,
+        status:record.status,
+        section_corrections:record.sectionCorrections,
+        correction:record.correction,
+        feedback:record.feedback,
+        note:record.note===""?null:record.note,
+        reviewed_at:record.reviewedAt,
+        updated_at:savedAt,
+        submitted_at:record.status==="submitted"?savedAt:null
+      });
+      if(error) throw error;
+    }
     if(existingIndex>=0) records[existingIndex]=record;
     else records.push(record);
     localStorage.setItem(recordsKey(),JSON.stringify(records));
@@ -1023,7 +1094,7 @@ async function save(){
     await refreshRecords();
     setAppMessage("Dossier enregistré dans ce navigateur.",true);
   }catch(error){
-    setAppMessage(`Impossible d’enregistrer le dossier : ${error instanceof Error?error.message:"stockage indisponible"}`);
+    setAppMessage(`Impossible d’enregistrer le dossier : ${readableError(error,"stockage indisponible")}`);
   }
 }
 document.addEventListener("change",e=>{
@@ -1054,7 +1125,8 @@ document.addEventListener("keydown",e=>{
     else if(openNavigation) closeNavigationMenu({restoreFocus:true});
   }
 });
-export function initializeLegacyApp(){
+export function initializeLegacyApp({role="student"}={}){
+  appRole=role;
   try{
     migrateAccountLocalData();
   }catch(error){

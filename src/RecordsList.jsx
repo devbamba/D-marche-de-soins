@@ -2,11 +2,20 @@ import { useEffect, useState } from "react";
 import { buildReportProps } from "../app.js";
 import { ReportPreview } from "./ReportPreview.jsx";
 
+const correctionSections = [
+  ["general", "Renseignements généraux"],
+  ["needs", "14 besoins fondamentaux"],
+  ["analysis", "Analyse et diagnostics"],
+  ["planning", "Planification des soins"],
+  ["finalization", "Finalisation du dossier"]
+];
+
 export function RecordsList() {
   const [records, setRecords] = useState([]);
   const [supervisorMode, setSupervisorMode] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [correction, setCorrection] = useState("");
+  const [sectionCorrections, setSectionCorrections] = useState({});
   const [comment, setComment] = useState("");
   const [note, setNote] = useState("");
 
@@ -30,14 +39,19 @@ export function RecordsList() {
 
   useEffect(() => {
     setCorrection(selectedRecord?.correction || "");
+    setSectionCorrections(selectedRecord?.sectionCorrections || {});
     setComment(selectedRecord?.feedback || "");
     setNote(selectedRecord?.note ?? "");
   }, [selectedRecord]);
 
   function sendReviewAction(action) {
     if (!selectedRecord) return;
+    const sectionSummary = correction || correctionSections
+      .filter(([key]) => String(sectionCorrections[key] || "").trim())
+      .map(([key, label]) => `${label} : ${sectionCorrections[key].trim()}`)
+      .join("\n\n");
     window.dispatchEvent(new CustomEvent("demarche:review-action", {
-      detail: {action, id: selectedRecord.id, correction, comment, note}
+      detail: {action, id: selectedRecord.id, correction: sectionSummary, comment, note, sectionCorrections}
     }));
   }
 
@@ -51,7 +65,33 @@ export function RecordsList() {
       : "Aucun dossier enregistré pour le moment."}</p>;
   }
 
+  const studentCounts = {
+    total: records.length,
+    drafts: records.filter(record => (record.status || "draft") === "draft").length,
+    revisions: records.filter(record => record.status === "revision").length,
+    validated: records.filter(record => record.status === "validated").length
+  };
+  const latestRevision = records.find(record => record.status === "revision");
+
   return <>
+    {!supervisorMode && <section className="student-dashboard" aria-labelledby="studentDashboardTitle">
+      <div className="student-dashboard-heading">
+        <div>
+          <p className="workflow-kicker">Votre espace de travail</p>
+          <h3 id="studentDashboardTitle">Vue d’ensemble</h3>
+        </div>
+        <span className="student-dashboard-total">{studentCounts.total} {studentCounts.total > 1 ? "dossiers" : "dossier"}</span>
+      </div>
+      <div className="student-dashboard-stats">
+        <div><strong>{studentCounts.drafts}</strong><span>Brouillon{studentCounts.drafts > 1 ? "s" : ""}</span></div>
+        <div className={studentCounts.revisions ? "has-alert" : ""}><strong>{studentCounts.revisions}</strong><span>À corriger</span></div>
+        <div><strong>{studentCounts.validated}</strong><span>Validé{studentCounts.validated > 1 ? "s" : ""}</span></div>
+      </div>
+      {latestRevision && <div className="student-dashboard-alert" role="status">
+        <strong>Une correction est demandée.</strong>
+        <span>Consultez le retour de l’encadreur dans le document corrigé ci-dessous.</span>
+      </div>}
+    </section>}
     {supervisorMode && selectedRecord && (
       <section className="supervisor-record-view" aria-labelledby="supervisorRecordTitle">
         <div className="supervisor-record-view-heading">
@@ -68,8 +108,20 @@ export function RecordsList() {
         </div>
         <section className="supervisor-review-form" aria-labelledby="supervisorReviewTitle">
           <h4 id="supervisorReviewTitle">Travail de l’encadreur</h4>
-          <label htmlFor="supervisorCorrection">Correction</label>
-          <textarea id="supervisorCorrection" value={correction} onChange={event => setCorrection(event.target.value)} placeholder="Saisissez ici la correction ou les observations détaillées…" />
+          <p className="supervisor-review-intro">Corrigez chaque partie du dossier séparément. L’étudiant pourra consulter ces observations en lecture seule.</p>
+          <div className="section-corrections">
+            {correctionSections.map(([key, label]) => (
+              <div className="section-correction" key={key}>
+                <label htmlFor={`supervisorCorrection-${key}`}>{label}</label>
+                <textarea
+                  id={`supervisorCorrection-${key}`}
+                  value={sectionCorrections[key] || ""}
+                  onChange={event => setSectionCorrections(previous => ({...previous, [key]: event.target.value}))}
+                  placeholder={`Observation ou correction pour « ${label} »…`}
+                />
+              </div>
+            ))}
+          </div>
           <label htmlFor="supervisorComment">Commentaire de l’encadreur</label>
           <textarea id="supervisorComment" value={comment} onChange={event => setComment(event.target.value)} placeholder="Expliquez les points à améliorer ou les réussites…" />
           <label htmlFor="supervisorNote">Note sur 20</label>
@@ -79,9 +131,37 @@ export function RecordsList() {
             <button type="button" className="btn" onClick={() => sendReviewAction("return")}>Renvoyer à l’étudiant</button>
           </div>
         </section>
-        <p className="supervisor-readonly-note">Le dossier de l’étudiant reste en lecture seule. Après avoir enregistré votre correction, utilisez « Exporter la correction » dans la liste ci-dessous et renvoyez le fichier à l’étudiant : il le retrouvera avec « Restaurer » dans « Mes travaux ».</p>
+        <p className="supervisor-readonly-note">Après avoir enregistré votre correction, cliquez sur « Renvoyer à l’étudiant » pour lui transmettre le travail corrigé.</p>
       </section>
     )}
+    {!supervisorMode && visibleRecords.filter(record => record.correction || Object.values(record.sectionCorrections || {}).some(value => String(value || "").trim())).map(record => (
+      <section className="student-correction-file" aria-labelledby={`studentCorrectionTitle-${record.id}`} key={`correction-${record.id}`}>
+        <div className="student-correction-heading">
+          <div>
+            <p className="workflow-kicker">Document reçu de l’encadreur</p>
+            <h3 id={`studentCorrectionTitle-${record.id}`}>Correction de « {record.title} »</h3>
+          </div>
+          <span className="readonly-badge">Lecture seule</span>
+        </div>
+        <div className="student-correction-report">
+          <article className="print-report" aria-label="Travail corrigé en lecture seule">
+            <ReportPreview {...buildReportProps(record.data || {})} />
+          </article>
+          <aside className="student-correction-comments">
+            <h4>Retour de l’encadreur</h4>
+            {Object.entries(record.sectionCorrections || {}).filter(([, value]) => String(value || "").trim()).map(([key, value]) => (
+              <div className="student-section-feedback" key={key}>
+                <h5>{correctionSections.find(([sectionKey]) => sectionKey === key)?.[1] || key}</h5>
+                <p>{value}</p>
+              </div>
+            ))}
+            {!Object.values(record.sectionCorrections || {}).some(value => String(value || "").trim()) && <p>{record.correction}</p>}
+            {record.feedback && <><h4>Commentaire</h4><p>{record.feedback}</p></>}
+            {record.note !== undefined && record.note !== "" && <p className="record-note">Note : {record.note}/20</p>}
+          </aside>
+        </div>
+      </section>
+    ))}
     {visibleRecords.map(record => (
     <div className={`record-row${selectedRecord?.id === record.id ? " is-selected" : ""}`} key={record.id}>
       <div className="record-info">
@@ -94,12 +174,12 @@ export function RecordsList() {
         {!supervisorMode && record.correction && <small className="record-correction">Correction de l’encadreur : {record.correction}</small>}
         <small>Enregistré le {new Date(record.savedAt).toLocaleString("fr-FR")}</small>
       </div>
-      <div className="record-actions">
+      <div className={`record-actions${supervisorMode ? " supervisor-record-actions" : ""}`}>
         <button type="button" className="btn alt" data-record-action={supervisorMode ? "supervisor-view" : "open"} data-record-id={record.id}>{supervisorMode ? "Consulter" : "Ouvrir"}</button>
         <button type="button" className="btn alt" data-record-action="pdf" data-record-id={record.id}>PDF</button>
-        {!supervisorMode && (record.status === "submitted" || record.status === "validated"
-          ? <button type="button" className="btn alt" data-record-action="export" data-record-id={record.id}>Exporter le fichier</button>
-          : <button type="button" className="btn" data-record-action="submit" data-record-id={record.id}>Envoyer à l’encadreur</button>)}
+        {!supervisorMode && (record.status === "draft"
+          ? <button type="button" className="btn" data-record-action="submit" data-record-id={record.id}>Envoyer à l’encadreur</button>
+          : <button type="button" className="btn alt" data-record-action="export" data-record-id={record.id}>Exporter le fichier</button>)}
         {supervisorMode && <button type="button" className="btn alt" data-record-action="supervisor-view" data-record-id={record.id}>Correction</button>}
         {supervisorMode && <button type="button" className="btn alt" data-record-action="feedback" data-record-id={record.id}>Commentaire</button>}
         {supervisorMode && record.status !== "validated" && <button type="button" className="btn alt" data-record-action="return" data-record-id={record.id}>Renvoyer à l’étudiant</button>}
