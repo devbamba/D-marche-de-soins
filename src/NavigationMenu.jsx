@@ -4,7 +4,7 @@ const groups = [
   {
     id: "records",
     title: "Dossiers",
-    items: [{ label: "Mes dossiers enregistrés", view: "records" }]
+    items: [{ label: "Mes travaux", view: "records" }]
   },
   {
     id: "collection",
@@ -34,9 +34,9 @@ const groups = [
     ]
   },
   {
-    id: "help",
-    title: "Aide",
-    items: [{ label: "Documentation", go: "documentation" }]
+    id: "supervisor",
+    title: "Espace encadreur",
+    items: [{ label: "Dossiers des étudiants", view: "supervisor" }]
   }
 ];
 

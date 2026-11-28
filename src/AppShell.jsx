@@ -119,7 +119,7 @@ export function AppShell({ onReady }) {
         <button type="button" className="btn alt install-app hidden" id="installApp">Installer l’application</button>
         <section id="recordsPanel" className={`records-panel${view === "records" ? "" : " hidden"}`} aria-labelledby="recordsHeading">
           <div className="records-heading">
-            <h2 id="recordsHeading" tabIndex="-1">Mes dossiers</h2>
+            <h2 id="recordsHeading" tabIndex="-1">Mes travaux</h2>
             <button type="button" className="btn alt" id="backToForm">Retour à la démarche</button>
           </div>
           <div className="records-actions">
@@ -130,6 +130,21 @@ export function AppShell({ onReady }) {
             <input type="file" id="importFile" accept=".json,application/json" className="hidden" aria-label="Choisir un fichier de sauvegarde"/>
           </div>
           <p className="demo-warning compact">Stockage local à ce navigateur : les dossiers ne sont pas synchronisés entre appareils et peuvent être effacés en supprimant les données du navigateur.</p>
+          <section className="review-workflow" aria-labelledby="reviewWorkflowTitle">
+            <div className="review-workflow-heading">
+              <div>
+                <p className="workflow-kicker">Suivi pédagogique</p>
+                <h3 id="reviewWorkflowTitle">Parcours de validation avec l’encadreur</h3>
+              </div>
+              <span className="workflow-hint">Les dossiers avancent dans cet ordre</span>
+            </div>
+            <ol className="review-workflow-steps">
+              <li><span>1</span><strong>Brouillon</strong><small>L’étudiant remplit son travail</small></li>
+              <li><span>2</span><strong>Soumis</strong><small>L’encadreur peut le consulter</small></li>
+              <li><span>3</span><strong>Correction</strong><small>L’encadreur demande des modifications</small></li>
+              <li><span>4</span><strong>Validé</strong><small>Le travail est accepté</small></li>
+            </ol>
+          </section>
           <div id="recordsList"><RecordsList/></div>
         </section>
         <div id="msg" className="msg" role="alert"/>

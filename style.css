@@ -307,6 +307,17 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 /* ===== Dossiers enregistrés ===== */
 .demo-warning{padding:10px 12px;border-left:4px solid var(--warn);border-radius:4px;background:var(--soft);font-size:.88rem}
 .demo-warning.compact{margin:8px 0;font-size:.8rem}
+.review-workflow{margin:14px 0 16px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.review-workflow-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.workflow-kicker{margin:0 0 3px;color:var(--acc);font-size:.7rem;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.review-workflow h3{margin:0;color:var(--ink);font-size:1rem}
+.workflow-hint{color:var(--mute);font-size:.76rem}
+.review-workflow-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.review-workflow-steps li{position:relative;display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.review-workflow-steps li:not(:last-child)::after{content:"→";position:absolute;top:27px;right:-9px;color:var(--acc);font-weight:800;z-index:1}
+.review-workflow-steps li>span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-size:.75rem;font-weight:800}
+.review-workflow-steps strong{font-size:.82rem;color:var(--ink)}
+.review-workflow-steps small{color:var(--mute);font-size:.72rem;line-height:1.35}
 .records-panel{margin-bottom:18px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:10px}
 .records-panel .btn{padding:8px 12px;font-size:.85rem}
 .records-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -321,10 +332,32 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .status-revision{background:#fde2e1;color:#a22b28}
 .status-validated{background:#dff5e8;color:#176b3a}
 .record-feedback{max-width:520px!important;color:var(--acc)!important}
+.record-note{font-weight:750;color:var(--ink)!important}
+.record-correction{max-width:520px!important;color:var(--ink)!important}
+.record-row.is-selected{background:var(--soft)}
+.supervisor-record-view{margin:0 0 14px;padding:16px;border:2px solid var(--acc);border-radius:10px;background:var(--card)}
+.supervisor-record-view-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.supervisor-record-view-heading h3{margin:0;color:var(--ink);font-size:1.15rem}
+.supervisor-record-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.supervisor-record-field{min-width:0;padding:9px 10px;border-radius:7px;background:var(--soft)}
+.supervisor-record-field span{display:block;margin-bottom:3px;color:var(--mute);font-size:.72rem;text-transform:capitalize}
+.supervisor-record-field strong{display:block;color:var(--ink);font-size:.84rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.supervisor-readonly-note{margin:14px 0 0;color:var(--mute);font-size:.78rem}
+.supervisor-review-form{margin-top:16px;padding:14px;border-top:1px solid var(--line);background:var(--soft)}
+.supervisor-review-form h4{margin:0 0 12px;color:var(--ink);font-size:1rem}
+.supervisor-review-form label{display:block;margin:9px 0 4px;font-size:.8rem;font-weight:650;color:var(--mute)}
+.supervisor-review-form textarea{min-height:74px;background:var(--card)}
+.supervisor-review-form input{max-width:180px;background:var(--card)}
+.supervisor-review-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .record-actions{flex-wrap:wrap}
 @media (max-width:560px){
   .records-heading{align-items:flex-start;flex-direction:column}
   .records-actions{display:grid;grid-template-columns:1fr}
+  .review-workflow-heading{align-items:flex-start;flex-direction:column;gap:5px}
+  .review-workflow-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .review-workflow-steps li:not(:last-child)::after{display:none}
+  .supervisor-record-view-heading{align-items:flex-start;flex-direction:column}
+  .supervisor-record-fields{grid-template-columns:1fr}
 }
 
 /* ===== Formulaire ===== */

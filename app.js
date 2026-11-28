@@ -79,6 +79,7 @@ let navigationResetKey = 0;
 let wizardRoot = null;
 let reportRoot = null;
 let visibleRecords = [];
+let supervisorViewActive = false;
 const WIZARD_STEPS = [
   {title:"Recueil",description:"Rassemblez les renseignements généraux et les données sur les besoins fondamentaux."},
   {title:"Analyse",description:"Repérez les besoins non satisfaits, établissez les liens et formulez les diagnostics."},
@@ -342,22 +343,49 @@ async function refreshRecords(){
   window.dispatchEvent(new CustomEvent("demarche:records-updated",{detail:{records:visibleRecords}}));
 }
 function setSupervisorMode(enabled){
+  supervisorViewActive=enabled;
   window.dispatchEvent(new CustomEvent("demarche:supervisor-mode",{detail:{enabled}}));
   const button=$("#supervisorMode");
   if(button) button.textContent=enabled?"Retour à mes dossiers":"Espace encadreur";
   const heading=$("#recordsHeading");
-  if(heading) heading.textContent=enabled?"Espace encadreur":"Mes dossiers";
+  if(heading) heading.textContent=enabled?"Espace encadreur":"Mes travaux";
 }
-async function updateRecordReview(id,status,feedback=""){
+async function updateRecordReview(id,status,feedback=undefined,note=undefined){
   const records=readRecords();
   const record=records.find(item=>item.id===id);
   if(!record) throw new Error("Ce dossier n’existe plus dans le stockage local.");
   record.status=status;
-  record.feedback=feedback;
+  if(feedback!==undefined) record.feedback=feedback;
+  if(note!==undefined) record.note=note;
   record.reviewedAt=new Date().toISOString();
   localStorage.setItem(recordsKey(),JSON.stringify(records));
   await refreshRecords();
 }
+function openSupervisorRecord(id){
+  try{
+    const record=visibleRecords.find(item=>item.id===id)||readRecords().find(item=>item.id===id);
+    if(!record) throw new Error("Ce dossier n’existe plus dans le stockage local.");
+    window.dispatchEvent(new CustomEvent("demarche:supervisor-record-selected",{detail:{record}}));
+  }catch(error){ setAppMessage(`Impossible de consulter le dossier : ${error instanceof Error?error.message:"données illisibles"}`); }
+}
+async function saveSupervisorReview({action,id,correction,comment,note}){
+  try{
+    const records=readRecords();
+    const record=records.find(item=>item.id===id);
+    if(!record) throw new Error("Ce dossier n’existe plus dans le stockage local.");
+    const parsedNote=note===""?"":Number(String(note).replace(",","."));
+    if(parsedNote!==""&&(!Number.isFinite(parsedNote)||parsedNote<0||parsedNote>20)) throw new Error("La note doit être comprise entre 0 et 20.");
+    record.correction=String(correction||"").trim();
+    record.feedback=String(comment||"").trim();
+    record.note=parsedNote;
+    record.status=action==="return"?"revision":record.status||"submitted";
+    record.reviewedAt=new Date().toISOString();
+    localStorage.setItem(recordsKey(),JSON.stringify(records));
+    await refreshRecords();
+    setAppMessage(action==="return"?"Correction enregistrée et dossier renvoyé à l’étudiant.":"Correction enregistrée dans le dossier.",true);
+  }catch(error){ setAppMessage(`Impossible d’enregistrer la correction : ${error instanceof Error?error.message:"erreur inconnue"}`); }
+}
+window.addEventListener("demarche:review-action", event => saveSupervisorReview(event.detail));
 async function submitRecord(id){
   if(!window.confirm("Soumettre ce dossier à l’encadreur ? Vous pourrez encore le corriger s’il demande une modification.")) return;
   try{
@@ -370,9 +398,30 @@ async function requestRecordFeedback(id){
   if(feedback===null) return;
   if(!feedback.trim()){ setAppMessage("Le commentaire ne peut pas être vide."); return; }
   try{
-    await updateRecordReview(id,"revision",feedback.trim());
-    setAppMessage("Demande de correction envoyée à l’étudiant.",true);
+    const current=readRecords().find(item=>item.id===id);
+    await updateRecordReview(id,current?.status||"submitted",feedback.trim());
+    setAppMessage("Commentaire enregistré.",true);
   }catch(error){ setAppMessage(`Impossible d’enregistrer le retour : ${error instanceof Error?error.message:"erreur inconnue"}`); }
+}
+async function returnRecordToStudent(id){
+  const feedback=window.prompt("Indiquez les corrections à faire avant de renvoyer le dossier :","");
+  if(feedback===null) return;
+  if(!feedback.trim()){ setAppMessage("Le commentaire de correction ne peut pas être vide."); return; }
+  try{
+    await updateRecordReview(id,"revision",feedback.trim());
+    setAppMessage("Dossier renvoyé à l’étudiant pour correction.",true);
+  }catch(error){ setAppMessage(`Impossible de renvoyer le dossier : ${error instanceof Error?error.message:"erreur inconnue"}`); }
+}
+async function gradeRecord(id){
+  const raw=window.prompt("Attribuez une note sur 20 :","");
+  if(raw===null) return;
+  const note=Number(raw.replace(",","."));
+  if(!Number.isFinite(note)||note<0||note>20){ setAppMessage("La note doit être comprise entre 0 et 20."); return; }
+  try{
+    const current=readRecords().find(item=>item.id===id);
+    await updateRecordReview(id,current?.status||"submitted",undefined,note);
+    setAppMessage("Note enregistrée.",true);
+  }catch(error){ setAppMessage(`Impossible d’enregistrer la note : ${error instanceof Error?error.message:"erreur inconnue"}`); }
 }
 async function validateRecord(id){
   try{
@@ -588,7 +637,8 @@ function cleanRecord(r){
   Object.keys(r.data).forEach(k=>{ if((allowed.has(k)||DYN_KEY.test(k))&&typeof r.data[k]==="string") values[k]=r.data[k]; });
   const title=typeof r.title==="string"&&r.title.trim()?r.title.trim().slice(0,200):"Dossier sans nom";
   const status=["draft","submitted","revision","validated"].includes(r.status)?r.status:"draft";
-  return {id:r.id.slice(0,100),title,data:values,savedAt:r.savedAt,status,feedback:typeof r.feedback==="string"?r.feedback.slice(0,2000):"",reviewedAt:r.reviewedAt||null};
+  const note=typeof r.note==="number"&&r.note>=0&&r.note<=20?r.note:"";
+  return {id:r.id.slice(0,100),title,data:values,savedAt:r.savedAt,status,correction:typeof r.correction==="string"?r.correction.slice(0,5000):"",feedback:typeof r.feedback==="string"?r.feedback.slice(0,2000):"",note,reviewedAt:r.reviewedAt||null};
 }
 async function importRecords(file){
   try{
@@ -758,7 +808,11 @@ document.addEventListener("click",e=>{
     }
     else if(recordButton.dataset.recordAction==="delete") deleteSavedRecord(recordButton.dataset.recordId);
     else if(recordButton.dataset.recordAction==="submit") submitRecord(recordButton.dataset.recordId);
+    else if(recordButton.dataset.recordAction==="correction") openSupervisorRecord(recordButton.dataset.recordId);
+    else if(recordButton.dataset.recordAction==="supervisor-view") openSupervisorRecord(recordButton.dataset.recordId);
     else if(recordButton.dataset.recordAction==="feedback") requestRecordFeedback(recordButton.dataset.recordId);
+    else if(recordButton.dataset.recordAction==="return") returnRecordToStudent(recordButton.dataset.recordId);
+    else if(recordButton.dataset.recordAction==="note") gradeRecord(recordButton.dataset.recordId);
     else if(recordButton.dataset.recordAction==="validate") validateRecord(recordButton.dataset.recordId);
     return;
   }
@@ -833,8 +887,9 @@ document.addEventListener("click",e=>{
   if(!e.target.closest(".appearance-menu")&&!e.target.closest("[data-appearance-toggle]")) closeAppearanceMenu();
   const t=e.target.closest("button");
   if(!t) return;
-  if(t.dataset.view==="records"){
+  if(t.dataset.view==="records"||t.dataset.view==="supervisor"){
     closeNavigationMenu();
+    setSupervisorMode(t.dataset.view==="supervisor");
     setRecordsView(true);
     return;
   }
@@ -908,7 +963,9 @@ async function save(){
       data:{...data},
       savedAt,
       status:previous?.status||"draft",
+      correction:previous?.correction||"",
       feedback:previous?.feedback||"",
+      note:previous?.note??"",
       reviewedAt:previous?.reviewedAt||null
     };
     if(existingIndex>=0) records[existingIndex]=record;
