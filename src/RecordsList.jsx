@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { buildReportProps } from "../app.js";
+import { ReportPreview } from "./ReportPreview.jsx";
 
 export function RecordsList() {
   const [records, setRecords] = useState([]);
@@ -44,7 +46,9 @@ export function RecordsList() {
     : records;
 
   if (!visibleRecords.length) {
-    return <p className="empty-records">{supervisorMode ? "Aucun dossier soumis à l’encadreur." : "Aucun dossier enregistré pour le moment."}</p>;
+    return <p className="empty-records">{supervisorMode
+      ? "Aucun dossier soumis. Pour afficher le travail d’un étudiant, utilisez « Restaurer » et choisissez le fichier qu’il vous a envoyé."
+      : "Aucun dossier enregistré pour le moment."}</p>;
   }
 
   return <>
@@ -57,13 +61,10 @@ export function RecordsList() {
           </div>
           <button type="button" className="btn alt" onClick={() => setSelectedRecord(null)}>Fermer le dossier</button>
         </div>
-        <div className="supervisor-record-fields">
-          {Object.entries(selectedRecord.data || {}).filter(([, value]) => String(value || "").trim()).map(([key, value]) => (
-            <div className="supervisor-record-field" key={key}>
-              <span>{key.replace(/_/g, " ")}</span>
-              <strong>{String(value)}</strong>
-            </div>
-          ))}
+        <div className="pdf-preview supervisor-report">
+          <article className="print-report" aria-label="Dossier de l’étudiant en lecture seule">
+            <ReportPreview {...buildReportProps(selectedRecord.data || {})} />
+          </article>
         </div>
         <section className="supervisor-review-form" aria-labelledby="supervisorReviewTitle">
           <h4 id="supervisorReviewTitle">Travail de l’encadreur</h4>
@@ -78,7 +79,7 @@ export function RecordsList() {
             <button type="button" className="btn" onClick={() => sendReviewAction("return")}>Renvoyer à l’étudiant</button>
           </div>
         </section>
-        <p className="supervisor-readonly-note">Le dossier de l’étudiant reste en lecture seule. L’étudiant retrouvera la correction, le commentaire et la note dans « Mes travaux ».</p>
+        <p className="supervisor-readonly-note">Le dossier de l’étudiant reste en lecture seule. Après avoir enregistré votre correction, utilisez « Exporter la correction » dans la liste ci-dessous et renvoyez le fichier à l’étudiant : il le retrouvera avec « Restaurer » dans « Mes travaux ».</p>
       </section>
     )}
     {visibleRecords.map(record => (
@@ -96,12 +97,15 @@ export function RecordsList() {
       <div className="record-actions">
         <button type="button" className="btn alt" data-record-action={supervisorMode ? "supervisor-view" : "open"} data-record-id={record.id}>{supervisorMode ? "Consulter" : "Ouvrir"}</button>
         <button type="button" className="btn alt" data-record-action="pdf" data-record-id={record.id}>PDF</button>
-        {!supervisorMode && record.status !== "submitted" && record.status !== "validated" && <button type="button" className="btn" data-record-action="submit" data-record-id={record.id}>Soumettre</button>}
+        {!supervisorMode && (record.status === "submitted" || record.status === "validated"
+          ? <button type="button" className="btn alt" data-record-action="export" data-record-id={record.id}>Exporter le fichier</button>
+          : <button type="button" className="btn" data-record-action="submit" data-record-id={record.id}>Envoyer à l’encadreur</button>)}
         {supervisorMode && <button type="button" className="btn alt" data-record-action="supervisor-view" data-record-id={record.id}>Correction</button>}
         {supervisorMode && <button type="button" className="btn alt" data-record-action="feedback" data-record-id={record.id}>Commentaire</button>}
         {supervisorMode && record.status !== "validated" && <button type="button" className="btn alt" data-record-action="return" data-record-id={record.id}>Renvoyer à l’étudiant</button>}
         {supervisorMode && <button type="button" className="btn" data-record-action="note" data-record-id={record.id}>Note</button>}
         {supervisorMode && record.status !== "validated" && <button type="button" className="btn" data-record-action="validate" data-record-id={record.id}>Valider</button>}
+        {supervisorMode && <button type="button" className="btn alt" data-record-action="export" data-record-id={record.id}>Exporter la correction</button>}
         {!supervisorMode && <button type="button" className="btn alt" data-record-action="delete" data-record-id={record.id}>Supprimer</button>}
       </div>
     </div>

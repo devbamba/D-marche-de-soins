@@ -387,10 +387,10 @@ async function saveSupervisorReview({action,id,correction,comment,note}){
 }
 window.addEventListener("demarche:review-action", event => saveSupervisorReview(event.detail));
 async function submitRecord(id){
-  if(!window.confirm("Soumettre ce dossier à l’encadreur ? Vous pourrez encore le corriger s’il demande une modification.")) return;
+  if(!window.confirm("Envoyer ce dossier à l’encadreur ? Il sera marqué comme soumis et un fichier sera téléchargé : transmettez-le à votre encadreur (WhatsApp, e-mail). Vous pourrez encore le corriger s’il demande une modification.")) return;
   try{
     await updateRecordReview(id,"submitted","");
-    setAppMessage("Dossier soumis à l’encadreur.",true);
+    exportOneRecord(id,"Dossier soumis. Fichier téléchargé : transmettez-le à votre encadreur (WhatsApp, e-mail).");
   }catch(error){ setAppMessage(`Impossible de soumettre le dossier : ${error instanceof Error?error.message:"erreur inconnue"}`); }
 }
 async function requestRecordFeedback(id){
@@ -494,7 +494,7 @@ async function deleteSavedRecord(id){
     setAppMessage(`Impossible de supprimer le dossier : ${error instanceof Error?error.message:"stockage indisponible"}`);
   }
 }
-function showReportPreview(values){
+export function buildReportProps(values){
   const sections=S.map(section=>({
     title:section.t,
     entries:section.f.filter(field=>field.ty!=="guide").map(field=>[
@@ -543,8 +543,7 @@ function showReportPreview(values){
       ]);
     }
   }
-  if(!reportRoot) reportRoot=createRoot($("#printReport"));
-  reportRoot.render(createElement(ReportPreview,{
+  return {
     title:"Démarche de soins — Dossier patient",
     identity:[["Nom de l’étudiant",values.student],["École",values.school]],
     sections,
@@ -557,7 +556,11 @@ function showReportPreview(values){
     medicalRows:reportMedicalRows(values),
     planRows,
     headings:["Date du plan / besoin non satisfait","Objectif","Interventions infirmières","Soins délégués","Évaluation (date et résultat)"]
-  }));
+  };
+}
+function showReportPreview(values){
+  if(!reportRoot) reportRoot=createRoot($("#printReport"));
+  reportRoot.render(createElement(ReportPreview,buildReportProps(values)));
   $("#pdfPreview").classList.remove("hidden");
   $("#pdfPreview").scrollIntoView({behavior:"smooth"});
 }
@@ -629,6 +632,49 @@ function exportRecords(){
     setAppMessage(`Sauvegarde impossible : ${error instanceof Error?error.message:"erreur inconnue"}`);
   }
 }
+/* ===== CIRCUIT ENCADREUR : export d'un dossier et fusion des retours ===== */
+function downloadRecords(records,baseName){
+  const payload={app:"demarche-soins",version:1,exportedAt:new Date().toISOString(),records};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download=baseName+"-"+new Date().toISOString().slice(0,10)+".json";
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function exportOneRecord(id,message){
+  try{
+    const record=readRecords().find(item=>item.id===id);
+    if(!record) throw new Error("Ce dossier n’existe plus dans le stockage local.");
+    const slug=String(record.title||"dossier").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").toLowerCase()||"dossier";
+    downloadRecords([record],"dossier-"+slug);
+    setAppMessage(message||(supervisorViewActive
+      ?"Fichier téléchargé : renvoyez-le à l’étudiant (WhatsApp, e-mail)."
+      :"Fichier téléchargé : transmettez-le à votre encadreur (WhatsApp, e-mail)."),true);
+  }catch(error){
+    setAppMessage("Export impossible : "+(error instanceof Error?error.message:"erreur inconnue"));
+  }
+}
+function recordSignature(r){
+  return JSON.stringify([r.title,r.data,r.savedAt,r.status,r.correction||"",r.feedback||"",r.note===undefined?"":r.note,r.reviewedAt||null]);
+}
+function mergeRecords(current,incoming){
+  /* Le contenu vient de la version enregistrée le plus récemment ; le suivi de l'encadreur (statut, correction, commentaire, note) vient de la révision la plus récente. */
+  const dataSource=incoming.savedAt>current.savedAt?incoming:current;
+  const reviewSource=(incoming.reviewedAt||"")>(current.reviewedAt||"")?incoming:current;
+  return {
+    id:dataSource.id,title:dataSource.title,data:dataSource.data,savedAt:dataSource.savedAt,
+    status:reviewSource.status,correction:reviewSource.correction,feedback:reviewSource.feedback,
+    note:reviewSource.note,reviewedAt:reviewSource.reviewedAt
+  };
+}
+function applyMerge(records,index,incoming){
+  const merged=mergeRecords(records[index],incoming);
+  if(recordSignature(merged)===recordSignature(records[index])) return false;
+  records[index]=merged;
+  return true;
+}
 function cleanRecord(r){
   if(!r||typeof r!=="object"||typeof r.id!=="string"||!r.id) return null;
   if(typeof r.savedAt!=="string"||isNaN(Date.parse(r.savedAt))) return null;
@@ -655,7 +701,7 @@ async function importRecords(file){
       if(!rec){ ignored++; return; }
       const i=current.findIndex(x=>x.id===rec.id);
       if(i<0){ current.push(rec); added++; }
-      else if(rec.savedAt>current[i].savedAt){ current[i]=rec; updated++; }
+      else if(applyMerge(current,i,rec)){ updated++; }
       else ignored++;
     });
     localStorage.setItem(RECORDS_KEY,JSON.stringify(current));
@@ -808,6 +854,7 @@ document.addEventListener("click",e=>{
     }
     else if(recordButton.dataset.recordAction==="delete") deleteSavedRecord(recordButton.dataset.recordId);
     else if(recordButton.dataset.recordAction==="submit") submitRecord(recordButton.dataset.recordId);
+    else if(recordButton.dataset.recordAction==="export") exportOneRecord(recordButton.dataset.recordId);
     else if(recordButton.dataset.recordAction==="correction") openSupervisorRecord(recordButton.dataset.recordId);
     else if(recordButton.dataset.recordAction==="supervisor-view") openSupervisorRecord(recordButton.dataset.recordId);
     else if(recordButton.dataset.recordAction==="feedback") requestRecordFeedback(recordButton.dataset.recordId);

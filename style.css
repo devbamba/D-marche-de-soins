@@ -496,3 +496,6 @@ fieldset>.lab{margin:0 0 8px}
   #printReport .plan-table th:nth-child(5){width:20%}
   #printReport .report-section{break-inside:auto}
 }
+
+/* ===== Consultation encadreur : dossier complet en lecture seule ===== */
+.supervisor-report{margin:0 0 14px;max-height:65vh;overflow:auto}
