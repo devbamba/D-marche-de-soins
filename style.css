@@ -374,6 +374,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .record-note{font-weight:750;color:var(--ink)!important}
 .record-correction{max-width:520px!important;color:var(--ink)!important}
 .record-row.is-selected{background:var(--soft)}
+.record-info>small:last-child{display:none}
 .supervisor-record-view{margin:0 0 14px;padding:16px;border:2px solid var(--acc);border-radius:10px;background:var(--card)}
 .supervisor-record-view-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
 .supervisor-record-view-heading h3{margin:0;color:var(--ink);font-size:1.15rem}
@@ -382,7 +383,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .supervisor-record-field span{display:block;margin-bottom:3px;color:var(--mute);font-size:.72rem;text-transform:capitalize}
 .supervisor-record-field strong{display:block;color:var(--ink);font-size:.84rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .supervisor-readonly-note{margin:14px 0 0;color:var(--mute);font-size:.78rem}
-.supervisor-record-actions>:not(:first-child){display:none}
+.supervisor-record-actions>:not(:first-child):not(:last-child){display:none}
+.supervisor-record-actions>:last-child{border-color:#b3261e;color:#b3261e}
 .student-correction-file{margin:16px 0;padding:16px;border:2px solid var(--ok);border-radius:10px;background:var(--card)}
 .student-correction-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
 .student-correction-heading h3{margin:0;color:var(--ink);font-size:1.1rem}

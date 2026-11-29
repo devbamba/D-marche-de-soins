@@ -350,13 +350,16 @@ async function refreshRecords(){
   if(supabaseConfigured){
     const {data:{user}}=await supabase.auth.getUser();
     if(user){
-      const {data:remoteRecords,error}=await supabase.from("records").select("*").or(`student_id.eq.${user.id},supervisor_id.eq.${user.id}`).order("updated_at",{ascending:false});
+      let recordsQuery=supabase.from("records").select("*").order("updated_at",{ascending:false});
+      recordsQuery=appRole==="supervisor" ? recordsQuery.eq("supervisor_id",user.id) : recordsQuery.eq("student_id",user.id);
+      const {data:remoteRecords,error}=await recordsQuery;
       if(error) throw error;
       records=(remoteRecords||[]).map(remoteRecord=>({
         id:remoteRecord.id,
         title:remoteRecord.title,
         data:remoteRecord.data||{},
         savedAt:remoteRecord.updated_at||remoteRecord.created_at,
+        submittedAt:remoteRecord.submitted_at||null,
         status:remoteRecord.status||"draft",
         correction:remoteRecord.correction||"",
         sectionCorrections:remoteRecord.section_corrections||{},
@@ -386,9 +389,14 @@ async function updateRecordReview(id,status,feedback=undefined,note=undefined){
   record.status=status;
   if(feedback!==undefined) record.feedback=feedback;
   if(note!==undefined) record.note=note;
-  record.reviewedAt=new Date().toISOString();
+  const reviewedAt=new Date().toISOString();
+  if(status==="submitted") record.submittedAt=reviewedAt;
+  if(status!=="submitted") record.reviewedAt=reviewedAt;
   if(supabaseConfigured){
-    const {error}=await supabase.from("records").update({status,feedback:feedback===undefined?record.feedback:feedback,note:note===undefined?record.note||null:note,reviewed_at:record.reviewedAt,updated_at:record.reviewedAt}).eq("id",id);
+    const updates=status==="submitted"
+      ? {status,submitted_at:reviewedAt,updated_at:reviewedAt}
+      : {status,feedback:feedback===undefined?record.feedback:feedback,note:note===undefined?record.note||null:note,reviewed_at:record.reviewedAt,updated_at:reviewedAt};
+    const {error}=await supabase.from("records").update(updates).eq("id",id);
     if(error) throw error;
   }
   localStorage.setItem(recordsKey(),JSON.stringify(records));
@@ -422,7 +430,7 @@ async function saveSupervisorReview({action,id,correction,comment,note,sectionCo
     await refreshRecords();
     if(action==="return") exportOneRecord(id,"Travail corrigé téléchargé : transmettez-le à l’étudiant.");
     setAppMessage(action==="return"?"Correction enregistrée et dossier renvoyé à l’étudiant.":"Correction enregistrée dans le dossier.",true);
-  }catch(error){ setAppMessage(`Impossible d’enregistrer la correction : ${error instanceof Error?error.message:"erreur inconnue"}`); }
+  }catch(error){ setAppMessage(`Impossible d’enregistrer la correction : ${readableError(error)}`); }
 }
 window.addEventListener("demarche:review-action", event => saveSupervisorReview(event.detail));
 async function submitRecord(id){
@@ -430,14 +438,14 @@ async function submitRecord(id){
   try{
     await updateRecordReview(id,"submitted","");
     exportOneRecord(id,"Dossier soumis. Fichier téléchargé : transmettez-le à votre encadreur (WhatsApp, e-mail).");
-  }catch(error){ setAppMessage(`Impossible de soumettre le dossier : ${error instanceof Error?error.message:"erreur inconnue"}`); }
+  }catch(error){ setAppMessage(`Impossible de soumettre le dossier : ${readableError(error)}`); }
 }
 async function submitCurrentRecord(){
   if(!validateData()) return;
   try{
     await save();
     if(currentRecordId) await submitRecord(currentRecordId);
-  }catch(error){ setAppMessage(`Impossible de soumettre le dossier : ${error instanceof Error?error.message:"erreur inconnue"}`); }
+  }catch(error){ setAppMessage(`Impossible de soumettre le dossier : ${readableError(error)}`); }
 }
 async function requestRecordFeedback(id){
   const feedback=window.prompt("Indiquez les corrections demandées :","");
@@ -531,6 +539,13 @@ function openSavedRecord(id){
 async function deleteSavedRecord(id){
   if(!window.confirm("Supprimer définitivement ce dossier de ce navigateur ?")) return;
   try{
+    if(appRole==="supervisor"&&supabaseConfigured){
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user) throw new Error("Votre session a expiré. Reconnectez-vous.");
+      const {data:deleted,error}=await supabase.from("records").delete().eq("id",id).eq("supervisor_id",user.id).select("id");
+      if(error) throw error;
+      if(!deleted?.length) throw new Error("Ce dossier ne vous est pas attribué ou a déjà été supprimé.");
+    }
     const records=readRecords().filter(record=>record.id!==id);
     localStorage.setItem(recordsKey(),JSON.stringify(records));
     if(currentRecordId===id) startNewRecord();
@@ -866,6 +881,26 @@ document.addEventListener("toggle",event=>{
   });
 },true);
 
+function handleRecordActionFromReact(action,id){
+  if(!action||!id) return;
+  if(action==="open") openSavedRecord(id);
+  else if(action==="pdf"){
+    try{
+      const record=visibleRecords.find(item=>item.id===id)||readRecords().find(item=>item.id===id);
+      if(!record) throw new Error("Ce dossier n’existe plus dans le stockage local.");
+      showReportPreview(record.data||{});
+    }catch(error){ setAppMessage(`Impossible de lire le dossier : ${readableError(error,"données illisibles")}`); }
+  }
+  else if(action==="supervisor-view") openSupervisorRecord(id);
+  else if(action==="submit") submitRecord(id);
+  else if(action==="export") exportOneRecord(id);
+  else if(action==="delete") deleteSavedRecord(id);
+}
+window.addEventListener("demarche:record-action",event=>{
+  const {action,id}=event.detail||{};
+  handleRecordActionFromReact(action,id);
+});
+
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-open-app]")){
     closeLandingNavigation();
@@ -1065,7 +1100,8 @@ async function save(){
       sectionCorrections:previous?.sectionCorrections||{},
       feedback:previous?.feedback||"",
       note:previous?.note??"",
-      reviewedAt:previous?.reviewedAt||null
+      reviewedAt:previous?.reviewedAt||null,
+      submittedAt:previous?.submittedAt||null
     };
     if(supabaseConfigured){
       const {data:{user}}=await supabase.auth.getUser();
@@ -1076,13 +1112,7 @@ async function save(){
         title:record.title,
         data:record.data,
         status:record.status,
-        section_corrections:record.sectionCorrections,
-        correction:record.correction,
-        feedback:record.feedback,
-        note:record.note===""?null:record.note,
-        reviewed_at:record.reviewedAt,
-        updated_at:savedAt,
-        submitted_at:record.status==="submitted"?savedAt:null
+        updated_at:savedAt
       });
       if(error) throw error;
     }

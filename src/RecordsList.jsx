@@ -10,10 +10,11 @@ const correctionSections = [
   ["finalization", "Finalisation du dossier"]
 ];
 
-export function RecordsList() {
+export function RecordsList({ supervisorView = false }) {
   const [records, setRecords] = useState([]);
   const [supervisorMode, setSupervisorMode] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState(null);
+  const [openCorrectionId, setOpenCorrectionId] = useState(null);
   const [correction, setCorrection] = useState("");
   const [sectionCorrections, setSectionCorrections] = useState({});
   const [comment, setComment] = useState("");
@@ -38,6 +39,10 @@ export function RecordsList() {
   }, []);
 
   useEffect(() => {
+    setSupervisorMode(Boolean(supervisorView));
+  }, [supervisorView]);
+
+  useEffect(() => {
     setCorrection(selectedRecord?.correction || "");
     setSectionCorrections(selectedRecord?.sectionCorrections || {});
     setComment(selectedRecord?.feedback || "");
@@ -53,6 +58,11 @@ export function RecordsList() {
     window.dispatchEvent(new CustomEvent("demarche:review-action", {
       detail: {action, id: selectedRecord.id, correction: sectionSummary, comment, note, sectionCorrections}
     }));
+  }
+
+  function triggerRecordAction(event, action, id) {
+    event.stopPropagation();
+    window.dispatchEvent(new CustomEvent("demarche:record-action", {detail: {action, id}}));
   }
 
   const visibleRecords = supervisorMode
@@ -134,7 +144,7 @@ export function RecordsList() {
         <p className="supervisor-readonly-note">Après avoir enregistré votre correction, cliquez sur « Renvoyer à l’étudiant » pour lui transmettre le travail corrigé.</p>
       </section>
     )}
-    {!supervisorMode && visibleRecords.filter(record => record.correction || Object.values(record.sectionCorrections || {}).some(value => String(value || "").trim())).map(record => (
+    {!supervisorMode && visibleRecords.filter(record => record.id === openCorrectionId && (record.correction || Object.values(record.sectionCorrections || {}).some(value => String(value || "").trim()))).map(record => (
       <section className="student-correction-file" aria-labelledby={`studentCorrectionTitle-${record.id}`} key={`correction-${record.id}`}>
         <div className="student-correction-heading">
           <div>
@@ -142,6 +152,7 @@ export function RecordsList() {
             <h3 id={`studentCorrectionTitle-${record.id}`}>Correction de « {record.title} »</h3>
           </div>
           <span className="readonly-badge">Lecture seule</span>
+          <button type="button" className="btn alt" onClick={event => triggerRecordAction(event, "pdf", record.id)}>Exporter en PDF</button>
         </div>
         <div className="student-correction-report">
           <article className="print-report" aria-label="Travail corrigé en lecture seule">
@@ -169,23 +180,23 @@ export function RecordsList() {
         <span className={`record-status status-${record.status || "draft"}`}>
           {{draft: "Brouillon", submitted: "Soumis à l’encadreur", revision: "Correction demandée", validated: "Validé"}[record.status || "draft"]}
         </span>
-        {record.note !== undefined && record.note !== "" && <small className="record-note">Note : {record.note}/20</small>}
-        {record.feedback && <small className="record-feedback">Commentaire : {record.feedback}</small>}
-        {!supervisorMode && record.correction && <small className="record-correction">Correction de l’encadreur : {record.correction}</small>}
+        {record.submittedAt && <small>Envoyé le {new Date(record.submittedAt).toLocaleString("fr-FR")}</small>}
         <small>Enregistré le {new Date(record.savedAt).toLocaleString("fr-FR")}</small>
       </div>
       <div className={`record-actions${supervisorMode ? " supervisor-record-actions" : ""}`}>
-        <button type="button" className="btn alt" data-record-action={supervisorMode ? "supervisor-view" : "open"} data-record-id={record.id}>{supervisorMode ? "Consulter" : "Ouvrir"}</button>
-        <button type="button" className="btn alt" data-record-action="pdf" data-record-id={record.id}>PDF</button>
+        <button type="button" className="btn alt" onClick={event => triggerRecordAction(event, supervisorMode ? "supervisor-view" : "open", record.id)} data-record-action={supervisorMode ? "supervisor-view" : "open"} data-record-id={record.id}>{supervisorMode ? "Consulter" : "Ouvrir"}</button>
+        <button type="button" className="btn alt" onClick={event => triggerRecordAction(event, "pdf", record.id)} data-record-action="pdf" data-record-id={record.id}>PDF</button>
         {!supervisorMode && (record.status === "draft"
           ? <button type="button" className="btn" data-record-action="submit" data-record-id={record.id}>Envoyer à l’encadreur</button>
           : <button type="button" className="btn alt" data-record-action="export" data-record-id={record.id}>Exporter le fichier</button>)}
+        {!supervisorMode && (record.correction || Object.values(record.sectionCorrections || {}).some(value => String(value || "").trim())) && <button type="button" className="btn alt" onClick={() => setOpenCorrectionId(current => current === record.id ? null : record.id)}>{openCorrectionId === record.id ? "Masquer la correction" : "Voir la correction"}</button>}
         {supervisorMode && <button type="button" className="btn alt" data-record-action="supervisor-view" data-record-id={record.id}>Correction</button>}
         {supervisorMode && <button type="button" className="btn alt" data-record-action="feedback" data-record-id={record.id}>Commentaire</button>}
         {supervisorMode && record.status !== "validated" && <button type="button" className="btn alt" data-record-action="return" data-record-id={record.id}>Renvoyer à l’étudiant</button>}
         {supervisorMode && <button type="button" className="btn" data-record-action="note" data-record-id={record.id}>Note</button>}
         {supervisorMode && record.status !== "validated" && <button type="button" className="btn" data-record-action="validate" data-record-id={record.id}>Valider</button>}
         {supervisorMode && <button type="button" className="btn alt" data-record-action="export" data-record-id={record.id}>Exporter la correction</button>}
+        {supervisorMode && <button type="button" className="btn danger" onClick={event => triggerRecordAction(event, "delete", record.id)} data-record-action="delete" data-record-id={record.id}>Supprimer le dossier</button>}
         {!supervisorMode && <button type="button" className="btn alt" data-record-action="delete" data-record-id={record.id}>Supprimer</button>}
       </div>
     </div>

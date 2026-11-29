@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LandingPage } from "./LandingPage.jsx";
 import { RecordsList } from "./RecordsList.jsx";
 import { AuthScreen } from "./AuthScreen.jsx";
@@ -24,6 +24,8 @@ const onboardingSteps = [
   }
 ];
 
+const roleLabels = { student: "Étudiant", supervisor: "Encadreur", admin: "Administrateur" };
+
 export function AppShell({ onReady }) {
   const publicLanding = new URLSearchParams(window.location.search).get("landing") === "promo";
   const [view, setView] = useState("landing");
@@ -33,17 +35,32 @@ export function AppShell({ onReady }) {
   const [authReady, setAuthReady] = useState(!supabaseConfigured);
   const [session, setSession] = useState(null);
   const [role, setRole] = useState("student");
+  const lastUserId = useRef(undefined);
+  const userId = session?.user?.id ?? null;
+
+  /* Chaque rôle a sa propre page d’accueil : l’encadreur n’accède jamais à la démarche de l’étudiant, ni l’étudiant à l’administration. */
+  const currentView = role === "supervisor" ? "records" : role === "admin" ? "admin" : view;
+  const supervisorView = supervisorMode || role === "supervisor";
 
   useEffect(() => {
     if (publicLanding || !supabaseConfigured) return;
     let mounted = true;
     async function loadSession(nextSession) {
       if (!mounted) return;
+      const nextId = nextSession?.user?.id ?? null;
+      if (nextId === lastUserId.current) {
+        /* Même compte (renouvellement du jeton, retour sur l’onglet) : on ne recharge pas l’application. */
+        setSession(nextSession);
+        return;
+      }
+      lastUserId.current = nextId;
       setAuthReady(false);
       setSession(nextSession);
+      setView("landing");
+      setSupervisorMode(false);
       if (nextSession) {
-        const {data: profile} = await supabase.from("profiles").select("role").eq("id", nextSession.user.id).maybeSingle();
-        if (mounted) setRole(profile?.role === "supervisor" ? "supervisor" : "student");
+        const {data: profile} = await supabase.from("profiles").select("role").eq("id", nextId).maybeSingle();
+        if (mounted) setRole(["supervisor", "admin"].includes(profile?.role) ? profile.role : "student");
       } else if (mounted) {
         setRole("student");
       }
@@ -58,23 +75,27 @@ export function AppShell({ onReady }) {
   }, [publicLanding]);
 
   useEffect(() => {
-    if (publicLanding || !authReady || (supabaseConfigured && !session)) return;
+    if (publicLanding || !authReady || (supabaseConfigured && !userId)) return;
     const handleViewChange = event => {
-      setView(event.detail.view);
+      const next = event.detail.view;
+      if (role === "supervisor" && next !== "records") return;
+      if (role === "admin" && next !== "admin") return;
+      if (role === "student" && next === "admin") return;
+      setView(next);
     };
     const handleSupervisorMode = event => setSupervisorMode(Boolean(event.detail?.enabled));
     window.addEventListener("demarche:view", handleViewChange);
     window.addEventListener("demarche:supervisor-mode", handleSupervisorMode);
-    onReady({role});
+    onReady({role, userId});
     return () => {
       window.removeEventListener("demarche:view", handleViewChange);
       window.removeEventListener("demarche:supervisor-mode", handleSupervisorMode);
     };
-  }, [onReady, publicLanding, authReady, session, role]);
+  }, [onReady, publicLanding, authReady, userId, role]);
 
   useEffect(() => {
-    if (view === "records") document.querySelector("#recordsHeading")?.focus();
-  }, [view]);
+    if (currentView === "records") document.querySelector("#recordsHeading")?.focus();
+  }, [currentView]);
 
   useEffect(() => {
     if (onboardingStep === null) return;
@@ -86,7 +107,7 @@ export function AppShell({ onReady }) {
   }, [onboardingStep]);
 
   useEffect(() => {
-    if (publicLanding || !window.matchMedia("(max-width: 650px)").matches) return;
+    if (publicLanding || !authReady || role !== "student" || !window.matchMedia("(max-width: 650px)").matches) return;
     try {
       if (localStorage.getItem("demarcheSoins.onboarding.v1") !== "completed") {
         setOnboardingStep(0);
@@ -95,7 +116,7 @@ export function AppShell({ onReady }) {
       setOnboardingError(`La présentation est disponible, mais sa préférence ne peut pas être lue : ${error instanceof Error ? error.message : "stockage indisponible"}`);
       setOnboardingStep(0);
     }
-  }, [publicLanding]);
+  }, [publicLanding, authReady, role]);
 
   function finishOnboarding() {
     try {
@@ -129,16 +150,15 @@ export function AppShell({ onReady }) {
 
   return (
     <>
-      <LandingPage
-        hidden={view !== "landing"}
-      />
-      <div className={`wrap app-view${view === "landing" ? " hidden" : ""}`} id="appView">
+      {role === "student" && <LandingPage hidden={currentView !== "landing"} />}
+      <div className={`wrap app-view${currentView === "landing" ? " hidden" : ""}`} id="appView">
         <header className="top">
           <div className="app-brand">
             <img className="app-logo" src="./logo.png" alt="Démarche de Soins"/>
             <div>
               <h1 className="sr-only">Démarche de Soins</h1>
-              <button type="button" className="back-home" id="backHome">← Accueil</button>
+              {role === "student" && <button type="button" className="back-home" id="backHome">← Accueil</button>}
+              {supabaseConfigured && <span className="role-badge">{roleLabels[role]}</span>}
             </div>
           </div>
           <button type="button" className="appearance-toggle" id="appearanceToggle" data-appearance-toggle aria-label="Choisir l’apparence" aria-expanded="false" aria-controls="appearanceMenu" title="Choisir l’apparence">
@@ -154,12 +174,12 @@ export function AppShell({ onReady }) {
           <nav id="nav" className="nav hidden" aria-label="Navigation principale"/>
         </header>
         <button type="button" className="btn alt install-app hidden" id="installApp">Installer l’application</button>
-        <section id="recordsPanel" className={`records-panel${view === "records" ? "" : " hidden"}`} aria-labelledby="recordsHeading">
+        <section id="recordsPanel" className={`records-panel${currentView === "records" ? "" : " hidden"}`} aria-labelledby="recordsHeading">
           <div className="records-heading">
-            <h2 id="recordsHeading" tabIndex="-1">{supervisorMode ? "Espace encadreur" : "Mes travaux"}</h2>
-            {!supervisorMode && <button type="button" className="btn alt" id="backToForm">Retour à la démarche</button>}
+            <h2 id="recordsHeading" tabIndex="-1">{supervisorView ? "Espace encadreur" : "Mes travaux"}</h2>
+            {!supervisorView && <button type="button" className="btn alt" id="backToForm">Retour à la démarche</button>}
           </div>
-          {!supervisorMode && <>
+          {!supervisorView && <>
             <div className="records-actions">
               <button type="button" className="btn alt" id="newRecord">Nouveau dossier</button>
               <button type="button" className="btn alt" id="importRecords">Restaurer</button>
@@ -182,12 +202,12 @@ export function AppShell({ onReady }) {
               <li><span>4</span><strong>Validé</strong><small>Le travail est accepté</small></li>
             </ol>
           </section>
-          <div id="recordsList"><RecordsList/></div>
+          <div id="recordsList"><RecordsList supervisorView={supervisorView}/></div>
         </section>
-        <div className={view === "admin" ? "" : "hidden"}><AdminPanel/></div>
+        {role === "admin" && <div className={currentView === "admin" ? "" : "hidden"}><AdminPanel/></div>}
         <div id="msg" className="msg" role="alert"/>
         <div id="status" className="status" role="status"/>
-        <div id="form" className={view === "records" || view === "admin" ? "hidden" : ""}/>
+        <div id="form" className={currentView === "records" || currentView === "admin" ? "hidden" : ""}/>
         <pre id="out" className="hidden"/>
         <section id="pdfPreview" className="pdf-preview hidden" aria-labelledby="pdfPreviewHeading">
           <div className="pdf-preview-toolbar">

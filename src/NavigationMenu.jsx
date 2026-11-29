@@ -45,6 +45,13 @@ const groups = [
   }
 ];
 
+/* Chaque rôle ne voit que son propre menu. */
+function visibleGroupIds(role) {
+  if (role === "admin") return ["admin"];
+  if (role === "supervisor") return ["supervisor"];
+  return ["records", "collection", "analysis", "planning"];
+}
+
 export function NavigationMenu({ role = "student" }) {
   const [openGroup, setOpenGroup] = useState(null);
   const [hoveredGroup, setHoveredGroup] = useState(null);
@@ -69,7 +76,7 @@ export function NavigationMenu({ role = "student" }) {
 
   return (
     <div className="menu-panel">
-      {groups.filter(group => role === "admin" ? group.id === "admin" : role === "supervisor" ? ["records", "supervisor"].includes(group.id) : group.id !== "supervisor").map(group => {
+      {groups.filter(group => visibleGroupIds(role).includes(group.id)).map(group => {
         const expanded = openGroup === group.id;
         const submenuId = `menu-submenu-${group.id}`;
         return (
