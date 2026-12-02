@@ -8,7 +8,7 @@ export function LandingPage({ hidden = false, publicOnly = false }) {
     <div className={`landing-page${hidden ? " hidden" : ""}`} id="landingPage">
       <header className="landing-header">
         <a className="landing-brand" href="#accueil" aria-label="Accueil">
-          <img src="./logo.png" alt=""/>
+          <img src="./icon-192.png" alt=""/>
         </a>
         <button type="button" className="landing-menu-toggle" id="landingMenuToggle" aria-expanded="false" aria-controls="landingNav" aria-label="Ouvrir le menu de navigation">
           <span className="menu-icon" aria-hidden="true"><span/><span/><span/></span>
@@ -38,7 +38,7 @@ export function LandingPage({ hidden = false, publicOnly = false }) {
           <div className="device-showcase" aria-label="Aperçu de l’application sur ordinateur, tablette et smartphone">
             <div className="device device-laptop">
               <div className="laptop-screen">
-                <div className="preview-topbar"><img className="preview-logo" src="./logo.png" alt=""/><span className="preview-top-menu">☰</span></div>
+              <div className="preview-topbar"><img className="preview-logo" src="./icon-192.png" alt=""/><span className="preview-top-menu">☰</span></div>
                 <div className="preview-workspace">
                   <aside className="preview-sidebar"><i/><i/><i/><i/><i/></aside>
                   <div className="preview-main">
@@ -57,7 +57,7 @@ export function LandingPage({ hidden = false, publicOnly = false }) {
             </div>
             <div className="device device-tablet" aria-hidden="true">
               <div className="tablet-screen">
-                <div className="tablet-appbar"><img className="preview-logo" src="./logo.png" alt=""/></div>
+              <div className="tablet-appbar"><img className="preview-logo" src="./icon-192.png" alt=""/></div>
                 <div className="tablet-content"><small>RECUEIL DE DONNÉES</small><b>Identification du patient</b><i/><i className="short"/><div className="tablet-section">14 besoins fondamentaux <span>⌄</span></div><div className="tablet-line"/><div className="tablet-line half"/></div>
               </div>
               <span className="device-caption">Tablette</span>
@@ -65,7 +65,7 @@ export function LandingPage({ hidden = false, publicOnly = false }) {
             <div className="device device-phone" aria-hidden="true">
               <div className="phone-screen">
                 <div className="phone-notch"/>
-                <div className="phone-appbar"><img className="preview-logo" src="./logo.png" alt=""/><span>☰</span></div>
+                <div className="phone-appbar"><img className="preview-logo" src="./icon-192.png" alt=""/><span>☰</span></div>
                 <div className="phone-content"><small>ÉTAPE 1 SUR 5</small><b>Identification du patient</b><i/><i/><i className="short"/><div className="phone-button"/></div>
               </div>
               <span className="device-caption">Smartphone</span>

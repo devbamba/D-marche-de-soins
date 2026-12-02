@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { LandingPage } from "./LandingPage.jsx";
-import { RecordsList } from "./RecordsList.jsx";
+import { RecordsList, TrashPanel } from "./RecordsList.jsx";
 import { AuthScreen } from "./AuthScreen.jsx";
 import { AdminPanel } from "./AdminPanel.jsx";
 import { PedagogicalLibrary } from "./PedagogicalLibrary.jsx";
@@ -163,21 +163,11 @@ export function AppShell({ onReady }) {
       <div className={`wrap app-view${currentView === "landing" ? " hidden" : ""}`} id="appView">
         <header className="top">
           <div className="app-brand">
-            <img className="app-logo" src="./logo.png" alt="Démarche de Soins"/>
+            <img className="app-logo" src="./icon-192.png" alt="Démarche de Soins"/>
             <div>
               <h1 className="sr-only">Démarche de Soins</h1>
               {role === "student" && <button type="button" className="back-home" id="backHome">← Accueil</button>}
             </div>
-          </div>
-          <button type="button" className="appearance-toggle" id="appearanceToggle" data-appearance-toggle aria-label="Choisir l’apparence" aria-expanded="false" aria-controls="appearanceMenu" title="Choisir l’apparence">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.5-.04-.99-.12-1.47A7 7 0 0 1 13.47 3.12 9 9 0 0 0 12 3Z"/></svg>
-          </button>
-          <button type="button" className="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="nav" aria-label="Ouvrir le menu de navigation"><span className="menu-icon" aria-hidden="true"><span/><span/><span/></span></button>
-          {supabaseConfigured && <button type="button" className="auth-logout" onClick={() => supabase.auth.signOut()}>Déconnexion</button>}
-          <div className="appearance-menu hidden" id="appearanceMenu" role="group" aria-label="Choisir le mode d’apparence">
-            <button type="button" className="appearance-option" data-appearance="system">Selon l’appareil</button>
-            <button type="button" className="appearance-option" data-appearance="light">Clair</button>
-            <button type="button" className="appearance-option" data-appearance="dark">Sombre</button>
           </div>
           <button type="button" className="account-trigger" id="accountTrigger" aria-expanded="false" aria-controls="nav" aria-label="Ouvrir le menu du compte">
             <span className="account-avatar" aria-hidden="true">{userInitial}</span>
@@ -186,6 +176,7 @@ export function AppShell({ onReady }) {
           <nav id="nav" className="nav hidden" aria-label="Navigation principale"/>
         </header>
         <button type="button" className="btn alt install-app hidden" id="installApp">Installer l’application</button>
+        <div className={currentView === "records" ? "" : "hidden"}><TrashPanel/></div>
         <section id="recordsPanel" className={`records-panel${currentView === "records" ? "" : " hidden"}`} aria-labelledby="recordsHeading">
           <div className="records-heading">
             <h2 id="recordsHeading" tabIndex="-1">{supervisorView ? "Espace encadreur" : "Mes travaux"}</h2>
@@ -256,7 +247,7 @@ export function AppShell({ onReady }) {
         <div className="onboarding-backdrop">
           <section className="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle" aria-describedby="onboardingDescription">
             <header className="onboarding-brand">
-              <img src="./logo.png" alt="Démarche de Soins"/>
+              <img src="./icon-192.png" alt="Démarche de Soins"/>
             </header>
             <p className="onboarding-count" aria-live="polite">Étape {onboardingStep + 1} sur {onboardingSteps.length}</p>
             <div className="onboarding-progress" aria-hidden="true">

@@ -4,7 +4,7 @@ import { NavigationMenu } from "./src/NavigationMenu.jsx";
 import { WizardScreen } from "./src/WizardScreen.jsx";
 import { ReportPreview } from "./src/ReportPreview.jsx";
 import { supabase, supabaseConfigured } from "./src/lib/supabaseClient.js";
-import { DRAFT_KEY, RECORDS_KEY, migrateAccountLocalData } from "./src/lib/localData.js";
+import { DRAFT_KEY, RECORDS_KEY, TRASH_KEY, migrateAccountLocalData } from "./src/lib/localData.js";
 
 /* ===== 1. CONFIGURATION ===== */
 const OPT = {
@@ -905,32 +905,72 @@ function openSavedRecord(id){
 }
 
 async function deleteSavedRecord(id){
-  if(!window.confirm("Supprimer définitivement ce dossier de ce navigateur ?")) return;
+  if(!window.confirm("Déplacer ce dossier vers la corbeille ?")) return;
 
   try{
-    if(appRole==="supervisor"&&supabaseConfigured){
+    if(supabaseConfigured){
       const {data:{user}}=await supabase.auth.getUser();
 
       if(!user) throw new Error("Votre session a expiré. Reconnectez-vous.");
 
-      const {data:deleted,error}=await supabase.from("records").delete().eq("id",id).eq("supervisor_id",user.id).select("id");
+      const ownerColumn=appRole==="supervisor"?"supervisor_id":"student_id";
+      const {data:deleted,error}=await supabase.from("records").delete().eq("id",id).eq(ownerColumn,user.id).select("id");
 
       if(error) throw error;
-      if(!deleted?.length) throw new Error("Ce dossier ne vous est pas attribué ou a déjà été supprimé.");
+      if(appRole==="supervisor"&&!deleted?.length) throw new Error("Ce dossier ne vous est pas attribué ou a déjà été supprimé.");
     }
 
-    const records=readRecords().filter(record=>record.id!==id);
+    const records=readRecords();
+    const record=records.find(item=>item.id===id);
+    if(!record) throw new Error("Ce dossier n’existe plus dans le stockage local.");
+    const trash=readJSON(TRASH_KEY,[]).filter(item=>item.id!==id);
+    trash.unshift({...record,deletedAt:new Date().toISOString()});
 
-    localStorage.setItem(recordsKey(),JSON.stringify(records));
+    localStorage.setItem(recordsKey(),JSON.stringify(records.filter(item=>item.id!==id)));
+    localStorage.setItem(TRASH_KEY,JSON.stringify(trash));
 
     if(currentRecordId===id) startNewRecord();
 
-    await refreshRecords();
+    visibleRecords=records.filter(item=>item.id!==id).sort((a,b)=>(b.savedAt||"").localeCompare(a.savedAt||""));
+    window.dispatchEvent(new CustomEvent("demarche:records-updated",{detail:{records:visibleRecords}}));
 
-    setAppMessage("Dossier supprimé de ce navigateur.",true);
+    window.dispatchEvent(new CustomEvent("demarche:trash-updated",{detail:{trash}}));
+    setAppMessage("Dossier déplacé vers la corbeille.",true);
 
   }catch(error){
     setAppMessage(`Impossible de supprimer le dossier : ${error instanceof Error?error.message:"stockage indisponible"}`);
+  }
+}
+
+function restoreDeletedRecord(id){
+  try{
+    const trash=readJSON(TRASH_KEY,[]);
+    const record=trash.find(item=>item.id===id);
+    if(!record) throw new Error("Ce dossier n’est plus dans la corbeille.");
+    const records=readRecords().filter(item=>item.id!==id);
+    const {deletedAt,...restored}=record;
+    records.unshift(restored);
+    localStorage.setItem(RECORDS_KEY,JSON.stringify(records));
+    const nextTrash=trash.filter(item=>item.id!==id);
+    localStorage.setItem(TRASH_KEY,JSON.stringify(nextTrash));
+    visibleRecords=records.sort((a,b)=>(b.savedAt||"").localeCompare(a.savedAt||""));
+    window.dispatchEvent(new CustomEvent("demarche:records-updated",{detail:{records:visibleRecords}}));
+    window.dispatchEvent(new CustomEvent("demarche:trash-updated",{detail:{trash:nextTrash}}));
+    setAppMessage("Dossier restauré dans Mes travaux.",true);
+  }catch(error){
+    setAppMessage(`Impossible de restaurer le dossier : ${readableError(error,"corbeille indisponible")}`);
+  }
+}
+
+function permanentlyDeleteRecord(id){
+  if(!window.confirm("Supprimer définitivement ce dossier ? Cette action est irréversible.")) return;
+  try{
+    const trash=readJSON(TRASH_KEY,[]).filter(item=>item.id!==id);
+    localStorage.setItem(TRASH_KEY,JSON.stringify(trash));
+    window.dispatchEvent(new CustomEvent("demarche:trash-updated",{detail:{trash}}));
+    setAppMessage("Dossier supprimé définitivement.",true);
+  }catch(error){
+    setAppMessage(`Impossible de supprimer le dossier : ${readableError(error,"corbeille indisponible")}`);
   }
 }
 
@@ -1866,6 +1906,8 @@ function handleRecordActionFromReact(action,id){
   else if(action==="submit") submitRecord(id);
   else if(action==="export") exportOneRecord(id);
   else if(action==="delete") deleteSavedRecord(id);
+  else if(action==="restore") restoreDeletedRecord(id);
+  else if(action==="delete-permanent") permanentlyDeleteRecord(id);
 }
 
 window.addEventListener("demarche:record-action",event=>{
@@ -1947,6 +1989,8 @@ document.addEventListener("click",e=>{
       }
     }
     else if(recordButton.dataset.recordAction==="delete") deleteSavedRecord(recordButton.dataset.recordId);
+    else if(recordButton.dataset.recordAction==="restore") restoreDeletedRecord(recordButton.dataset.recordId);
+    else if(recordButton.dataset.recordAction==="delete-permanent") permanentlyDeleteRecord(recordButton.dataset.recordId);
     else if(recordButton.dataset.recordAction==="submit") submitRecord(recordButton.dataset.recordId);
     else if(recordButton.dataset.recordAction==="export") exportOneRecord(recordButton.dataset.recordId);
     else if(recordButton.dataset.recordAction==="correction") openSupervisorRecord(recordButton.dataset.recordId);

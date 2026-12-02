@@ -1,6 +1,63 @@
 import { useEffect, useState } from "react";
-import { buildReportProps } from "../app.js";
 import { ReportPreview } from "./ReportPreview.jsx";
+import { TRASH_KEY } from "./lib/localData.js";
+
+export function TrashPanel() {
+  const [trash, setTrash] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(TRASH_KEY) || "[]"); }
+    catch { return []; }
+  });
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const update = event => setTrash(event.detail?.trash || []);
+    window.addEventListener("demarche:trash-updated", update);
+    return () => window.removeEventListener("demarche:trash-updated", update);
+  }, []);
+
+  if (!trash.length) return null;
+
+  function action(name, id) {
+    window.dispatchEvent(new CustomEvent("demarche:record-action", {detail: {action: name, id}}));
+  }
+
+  return (
+    <section className={`trash-panel${open ? " is-open" : ""}`} aria-labelledby="trashTitle">
+      <button type="button" className="trash-toggle" onClick={() => setOpen(value => !value)} aria-expanded={open}>
+        <span><strong id="trashTitle">Corbeille</strong><small>{trash.length} dossier(s)</small></span>
+        <span aria-hidden="true">{open ? "Masquer" : "Afficher"}</span>
+      </button>
+      {open && <div className="trash-list">
+        {trash.map(record => (
+          <div className="trash-row" key={record.id}>
+            <div><strong>{record.title || "Dossier sans nom"}</strong><small>Supprimé le {record.deletedAt ? new Date(record.deletedAt).toLocaleDateString("fr-FR") : "date inconnue"}</small></div>
+            <div className="trash-actions">
+              <button type="button" className="btn alt" onClick={() => action("restore", record.id)}>Restaurer</button>
+              <button type="button" className="btn danger" onClick={() => action("delete-permanent", record.id)}>Supprimer définitivement</button>
+            </div>
+          </div>
+        ))}
+      </div>}
+    </section>
+  );
+}
+
+function ReportDocument({ data }) {
+  const [reportProps, setReportProps] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    setReportProps(null);
+    import("../app.js").then(({ buildReportProps }) => {
+      if (active) setReportProps(buildReportProps(data || {}));
+    });
+    return () => { active = false; };
+  }, [data]);
+
+  return reportProps
+    ? <ReportPreview {...reportProps} />
+    : <p className="status">Préparation de l’aperçu…</p>;
+}
 
 const correctionSections = [
   ["general", "Renseignements généraux"],
@@ -113,7 +170,7 @@ export function RecordsList({ supervisorView = false }) {
         </div>
         <div className="pdf-preview supervisor-report">
           <article className="print-report" aria-label="Dossier de l’étudiant en lecture seule">
-            <ReportPreview {...buildReportProps(selectedRecord.data || {})} />
+            <ReportDocument data={selectedRecord.data || {}} />
           </article>
         </div>
         <section className="supervisor-review-form" aria-labelledby="supervisorReviewTitle">
@@ -156,7 +213,7 @@ export function RecordsList({ supervisorView = false }) {
         </div>
         <div className="student-correction-report">
           <article className="print-report" aria-label="Travail corrigé en lecture seule">
-            <ReportPreview {...buildReportProps(record.data || {})} />
+            <ReportDocument data={record.data || {}} />
           </article>
           <aside className="student-correction-comments">
             <h4>Retour de l’encadreur</h4>

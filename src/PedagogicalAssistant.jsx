@@ -25,20 +25,6 @@ export function PedagogicalAssistant({ data, schema }) {
     const need = String(data[`nonsat_${index}_besoin`] || "").trim();
     if (!need) continue;
 
-    const missing = [];
-    if (!filled(data[`nonsat_${index}_rang`])) missing.push("un rang");
-    if (!filled(data[`nonsat_${index}_priorite`])) missing.push("un niveau de priorité");
-    if (!filled(data[`nonsat_${index}_justif`])) missing.push("une justification");
-
-    if (missing.length > 0) {
-      checks.push({
-        type: "attention",
-        title: `Priorité à préciser : ${need}`,
-        detail: `Il manque ${missing.join(", ")}.`,
-        tip: "La priorité doit être argumentée à partir des données réellement recueillies."
-      });
-    }
-
     if (!filled(data[`obj_${index}_txt`])) {
       checks.push({
         type: "suggestion",

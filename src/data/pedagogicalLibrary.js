@@ -178,5 +178,53 @@ export const pedagogicalLibrary = [
       "Rendre accessibles la sonnette, les lunettes et les aides techniques prescrites.",
       "Réévaluer l’adhésion aux consignes et transmettre toute difficulté."
     ]
+  },
+  {
+    id: "diag-anxiete",
+    category: "Diagnostic infirmier",
+    title: "Anxiété face à l’hospitalisation",
+    tags: ["anxiété", "communication", "diagnostic réel"],
+    needs: ["Communiquer avec ses semblables", "Se réaliser"],
+    level: "Débutant",
+    context: "Exemple fictif : une personne exprime une inquiétude importante avant un examen et pose les mêmes questions à plusieurs reprises.",
+    content: "Anxiété liée à une situation de santé inconnue, se manifestant par des inquiétudes répétées et une difficulté à se concentrer.",
+    objective: "Dans la journée, la personne verbalise ses inquiétudes et identifie au moins une ressource pouvant la rassurer.",
+    interventions: [
+      "Accueillir les questions dans un environnement calme et reformuler les informations importantes.",
+      "Repérer les signes d’anxiété et respecter le rythme de compréhension de la personne.",
+      "Transmettre les inquiétudes persistantes à l’équipe et proposer les ressources disponibles."
+    ]
+  },
+  {
+    id: "objectif-douleur",
+    category: "Objectif de soins",
+    title: "Objectif SMART pour une douleur",
+    tags: ["douleur", "SMART", "indicateur", "évaluation"],
+    needs: ["Dormir et se reposer"],
+    level: "Intermédiaire",
+    context: "Exemple fictif à adapter après l’évaluation initiale et selon les prescriptions.",
+    content: "Dans les deux heures, la personne évalue sa douleur à 3/10 ou moins au repos et indique la mesure de confort qui lui est la plus utile.",
+    objective: "L’objectif précise un délai, une valeur observable et la participation de la personne.",
+    interventions: [
+      "Mesurer la douleur avec la même échelle avant et après l’intervention.",
+      "Associer les mesures de confort autorisées au traitement prescrit.",
+      "Documenter le résultat obtenu et réajuster la surveillance si l’objectif n’est pas atteint."
+    ]
+  },
+  {
+    id: "cas-deshydratation",
+    category: "Cas clinique fictif",
+    title: "Apports hydriques insuffisants",
+    tags: ["hydratation", "surveillance", "cas clinique"],
+    needs: ["Boire et manger"],
+    level: "Intermédiaire",
+    context: "Mme C., 72 ans, boit peu depuis son admission et signale des nausées intermittentes. Les données doivent être complétées par l’étudiant.",
+    content: "Pistes de travail : rechercher les habitudes, les quantités réellement consommées, les facteurs qui limitent les apports et les signes à surveiller.",
+    objective: "Sur la journée, les apports sont tracés et la personne identifie avec l’équipe les boissons tolérées.",
+    interventions: [
+      "Observer et tracer les apports selon l’organisation du service.",
+      "Rechercher les préférences et les causes de la diminution des apports.",
+      "Alerter l’équipe face à tout signe clinique inhabituel ou aggravation."
+    ]
   }
 ];

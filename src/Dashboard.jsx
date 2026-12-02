@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { DRAFT_KEY, RECORDS_KEY } from "./lib/localData.js";
+import { Icon } from "./Icon.jsx";
 
 const requiredKeys = ["prenom", "nom", "age", "sexe", "entree", "lieu", "diag", "histoire"];
 
@@ -101,17 +102,17 @@ export function Dashboard() {
 
       <section className="dashboard-cards" aria-label="Actions rapides">
         <button type="button" className="dashboard-card dashboard-card-primary" onClick={() => action("continue")}>
-          <span className="dashboard-card-icon" aria-hidden="true">→</span>
+          <span className="dashboard-card-icon"><Icon name="arrow" /></span>
           <strong>{progress.overall ? "Reprendre mon dossier" : "Commencer mon dossier"}</strong>
           <span>Accéder au formulaire guidé</span>
         </button>
         <button type="button" className="dashboard-card" onClick={() => action("new") }>
-          <span className="dashboard-card-icon" aria-hidden="true">＋</span>
+          <span className="dashboard-card-icon"><Icon name="plus" /></span>
           <strong>Nouveau dossier</strong>
           <span>Commencer une nouvelle situation fictive</span>
         </button>
         <button type="button" className="dashboard-card" onClick={() => action("records")}>
-          <span className="dashboard-card-icon" aria-hidden="true">▤</span>
+          <span className="dashboard-card-icon"><Icon name="folder" /></span>
           <strong>Mes travaux</strong>
           <span>{records.length} dossier(s) enregistré(s)</span>
         </button>

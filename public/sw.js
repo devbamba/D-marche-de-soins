@@ -1,9 +1,9 @@
-const CACHE_NAME = "demarche-soins-pwa-v21";
+const CACHE_NAME = "demarche-soins-pwa-v22";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./logo.png"
+  "./icon-192.png"
 ];
 
 self.addEventListener("install",event=>{

@@ -1,4 +1,5 @@
 export const RECORDS_KEY = "demarcheSoins.local.records.v1";
+export const TRASH_KEY = "demarcheSoins.local.trash.v1";
 export const DRAFT_KEY = "demarcheSoins.local.draft.v1";
 
 export function migrateAccountLocalData() {

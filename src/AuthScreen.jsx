@@ -27,7 +27,7 @@ export function AuthScreen() {
 
   return <main className="auth-screen">
     <section className="auth-card" aria-labelledby="authTitle">
-      <img className="auth-logo" src="./logo.png" alt="Démarche de Soins" />
+      <img className="auth-logo" src="./icon-192.png" alt="Démarche de Soins" />
       <p className="workflow-kicker">Espace sécurisé</p>
       <h1 id="authTitle">{mode === "login" ? "Se connecter" : "Créer un compte"}</h1>
       <p className="auth-intro">Accédez à vos dossiers et à votre espace de suivi.</p>
