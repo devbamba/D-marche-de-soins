@@ -704,3 +704,101 @@ fieldset>.lab{margin:0 0 8px}
   .action-label{display:none}
   .appearance-menu{right:54px}
 }
+
+/* Passe minimaliste : une couleur, colonne large, barre de navigation */
+:root{
+  --acc2:var(--acc);
+  --acc2-ink:var(--acc);
+  --acc2-tint:var(--acc-tint);
+  --shadow:none;
+}
+.wrap{max-width:1120px}
+.wrap.app-view:has(.app-side){
+  display:grid;
+  grid-template-columns:196px minmax(0,1fr);
+  gap:28px;
+  align-items:start;
+}
+.app-main{min-width:0}
+.app-side{
+  position:sticky;
+  top:16px;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.app-side button{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  min-height:40px;
+  padding:8px 10px;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:var(--mute);
+  font:inherit;
+  font-size:.9rem;
+  text-align:left;
+  cursor:pointer;
+}
+.app-side button[aria-current="page"]{background:var(--soft);color:var(--acc);font-weight:650}
+.top{
+  display:flex;
+  min-height:0;
+  margin-bottom:8px;
+  padding:0 0 8px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.app-brand>div::before{content:none}
+.top .app-logo{width:88px;filter:none}
+.account-avatar,.profile-large-avatar{
+  background:var(--soft);
+  color:var(--acc);
+  box-shadow:none;
+}
+.workflow-kicker{letter-spacing:0;text-transform:none;font-size:.8rem;font-weight:600}
+.dashboard-progress,.dashboard-card,.dashboard-follow-up,.library-toolbar,.library-results,.library-detail,.pedagogical-assistant,.profile-panel,.records-panel,.auth-card{
+  box-shadow:none;
+}
+.dashboard-card:hover,.feature-card:hover,.library-result:hover{transform:none;box-shadow:none}
+.dashboard-card-primary,.student-dashboard{background:var(--card)}
+.progress-bar span,.preview-progress span{background:var(--acc)}
+.landing-hero{grid-template-columns:minmax(0,640px);min-height:0}
+.landing-hero::before,.device-showcase{display:none}
+.landing-copy h1{font-size:clamp(2rem,4vw,2.75rem)}
+.landing-primary,.feature-card{box-shadow:none}
+.wizard-stepper{gap:0;border-bottom:1px solid var(--line)}
+.wizard-step-button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;box-shadow:none}
+.wizard-step-button.is-current{border-bottom-color:var(--acc);background:transparent}
+.wizard-controls{position:sticky;bottom:0;z-index:5;margin:0;padding:12px 0;background:var(--bg)}
+fieldset{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:18px 0}
+legend{color:var(--ink)}
+.status-submitted{background:var(--soft);color:var(--ink)}
+.status-revision{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.status-validated{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.library-adaptation{background:var(--soft);color:var(--ink)}
+.assistant-status,.assistant-success{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.assistant-check{background:var(--soft);border-left-color:var(--acc)}
+@media (max-width:760px){
+  .wrap.app-view:has(.app-side){display:block;padding-bottom:84px}
+  .app-side{
+    position:fixed;
+    top:auto;
+    bottom:0;
+    left:0;
+    right:0;
+    z-index:40;
+    flex-direction:row;
+    justify-content:space-around;
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);
+    background:var(--card);
+  }
+  .app-side button{flex-direction:column;gap:2px;width:auto;min-height:48px;font-size:.68rem}
+  .wizard-controls{bottom:64px}
+}

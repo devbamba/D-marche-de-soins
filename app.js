@@ -2133,6 +2133,14 @@ if (
 
   if(!t) return;
 
+  if(t.dataset.view==="app"){
+  closeNavigationMenu();
+  setSupervisorMode(false);
+  setRecordsView(false);
+  return;
+}
+
+
   if(t.dataset.view==="library"||t.dataset.view==="dashboard"||t.dataset.view==="profile"){
     closeNavigationMenu();
     setSupervisorMode(false);

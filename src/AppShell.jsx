@@ -6,6 +6,7 @@ import { AdminPanel } from "./AdminPanel.jsx";
 import { PedagogicalLibrary } from "./PedagogicalLibrary.jsx";
 import { Dashboard } from "./Dashboard.jsx";
 import { supabase, supabaseConfigured } from "./lib/supabaseClient.js";
+import { Icon } from "./Icon.jsx";
 
 const onboardingSteps = [
   {
@@ -156,17 +157,35 @@ export function AppShell({ onReady }) {
     || session?.user?.email?.split("@")[0]
     || "Utilisateur";
   const userInitial = displayName.trim().charAt(0).toUpperCase() || "U";
+const formActive = !["landing", "records", "admin", "library", "dashboard", "profile"].includes(currentView);
 
-  return (
-    <>
-      {role === "student" && <LandingPage hidden={currentView !== "landing"} />}
-      <div className={`wrap app-view${currentView === "landing" ? " hidden" : ""}`} id="appView">
+return (
+  <>
+    {role === "student" && <LandingPage hidden={currentView !== "landing"} />}
+    <div className={`wrap app-view${currentView === "landing" ? " hidden" : ""}`} id="appView">
+      {role === "student" && (
+        <nav className="app-side" aria-label="Navigation">
+          <button type="button" data-view="dashboard" aria-current={currentView === "dashboard" ? "page" : undefined}>
+            <Icon name="dashboard" size={18} /><span>Tableau</span>
+          </button>
+          <button type="button" data-view="app" aria-current={formActive ? "page" : undefined}>
+            <Icon name="arrow" size={18} /><span>Démarche</span>
+          </button>
+          <button type="button" data-view="records" aria-current={currentView === "records" ? "page" : undefined}>
+            <Icon name="folder" size={18} /><span>Travaux</span>
+          </button>
+          <button type="button" data-view="library" aria-current={currentView === "library" ? "page" : undefined}>
+            <Icon name="library" size={18} /><span>Ressources</span>
+          </button>
+        </nav>
+      )}
+      <div className="app-main">
         <header className="top">
           <div className="app-brand">
             <img className="app-logo" src="./icon-192.png" alt="Démarche de Soins"/>
             <div>
               <h1 className="sr-only">Démarche de Soins</h1>
-              {role === "student" && <button type="button" className="back-home" id="backHome">← Accueil</button>}
+              {role === "student" && <button type="button" className="back-home" id="backHome">Accueil</button>}
             </div>
           </div>
           <button type="button" className="account-trigger" id="accountTrigger" aria-expanded="false" aria-controls="nav" aria-label="Ouvrir le menu du compte">
@@ -243,30 +262,31 @@ export function AppShell({ onReady }) {
           <article id="printReport" className="print-report" aria-label="Dossier patient à imprimer"/>
         </section>
       </div>
-      {onboardingStep !== null && (
-        <div className="onboarding-backdrop">
-          <section className="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle" aria-describedby="onboardingDescription">
-            <header className="onboarding-brand">
-              <img src="./icon-192.png" alt="Démarche de Soins"/>
-            </header>
-            <p className="onboarding-count" aria-live="polite">Étape {onboardingStep + 1} sur {onboardingSteps.length}</p>
-            <div className="onboarding-progress" aria-hidden="true">
-              {onboardingSteps.map((step, index) => (
-                <span key={step.title} className={index <= onboardingStep ? "is-current" : ""}/>
-              ))}
-            </div>
-            <p className="onboarding-eyebrow">Votre parcours de soins</p>
-            <h2 id="onboardingTitle" tabIndex="-1" autoFocus>{onboardingSteps[onboardingStep].title}</h2>
-            <p className="onboarding-description" id="onboardingDescription">{onboardingSteps[onboardingStep].description}</p>
-            <p className="onboarding-notice">Utilisez uniquement des situations fictives. Les dossiers restent enregistrés sur cet appareil.</p>
-            {onboardingError && <p className="onboarding-error" role="alert">{onboardingError}</p>}
-            <div className="onboarding-actions">
-              <button type="button" className="btn" onClick={continueOnboarding}>Continuer</button>
-              <button type="button" className="onboarding-skip" onClick={finishOnboarding}>Passer</button>
-            </div>
-          </section>
-        </div>
-      )}
-    </>
-  );
+    </div>
+    {onboardingStep !== null && (
+      <div className="onboarding-backdrop">
+        <section className="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle" aria-describedby="onboardingDescription">
+          <header className="onboarding-brand">
+            <img src="./icon-192.png" alt="Démarche de Soins"/>
+          </header>
+          <p className="onboarding-count" aria-live="polite">Étape {onboardingStep + 1} sur {onboardingSteps.length}</p>
+          <div className="onboarding-progress" aria-hidden="true">
+            {onboardingSteps.map((step, index) => (
+              <span key={step.title} className={index <= onboardingStep ? "is-current" : ""}/>
+            ))}
+          </div>
+          <p className="onboarding-eyebrow">Votre parcours de soins</p>
+          <h2 id="onboardingTitle" tabIndex="-1" autoFocus>{onboardingSteps[onboardingStep].title}</h2>
+          <p className="onboarding-description" id="onboardingDescription">{onboardingSteps[onboardingStep].description}</p>
+          <p className="onboarding-notice">Utilisez uniquement des situations fictives. Les dossiers restent enregistrés sur cet appareil.</p>
+          {onboardingError && <p className="onboarding-error" role="alert">{onboardingError}</p>}
+          <div className="onboarding-actions">
+            <button type="button" className="btn" onClick={continueOnboarding}>Continuer</button>
+            <button type="button" className="onboarding-skip" onClick={finishOnboarding}>Passer</button>
+          </div>
+        </section>
+      </div>
+    )}
+  </>
+);
 }

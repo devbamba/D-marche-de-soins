@@ -13,7 +13,6 @@ export function NavigationMenu({ role = "student" }) {
         <span>Mon espace</span>
         <small>{roleLabels[role] || roleLabels.student}</small>
       </div>
-      <button type="button" className="account-menu-item" data-view="dashboard"><Icon name="dashboard" size={18} /><span>Tableau de bord</span></button>
       <button type="button" className="account-menu-item" data-view="profile"><Icon name="user" size={18} /><span>Mon profil</span></button>
       <div className="account-settings">
         <button type="button" className="account-menu-item account-settings-toggle" data-appearance-toggle aria-expanded="false" aria-controls="accountAppearanceMenu">
@@ -26,7 +25,6 @@ export function NavigationMenu({ role = "student" }) {
           <button type="button" className="appearance-option" data-appearance="dark">Mode sombre</button>
         </div>
       </div>
-      <button type="button" className="account-menu-item" data-view="library"><Icon name="library" size={18} /><span>Ressources pédagogiques</span></button>
       <button type="button" className="account-menu-item account-menu-danger" data-account-logout><span>Déconnexion</span></button>
     </div>
   );

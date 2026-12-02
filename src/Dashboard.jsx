@@ -70,13 +70,12 @@ export function Dashboard() {
   return (
     <main className="dashboard-page" aria-labelledby="dashboardTitle">
       <header className="dashboard-heading">
-        <div>
-          <p className="workflow-kicker">Espace de travail</p>
-          <h2 id="dashboardTitle">Tableau de bord</h2>
-          <p>Retrouvez votre avancement et accédez rapidement à la prochaine étape de votre démarche.</p>
-        </div>
-        <button type="button" className="btn" onClick={() => action("continue")}>Continuer la démarche</button>
-      </header>
+  <div>
+    <p className="workflow-kicker">Espace de travail</p>
+    <h2 id="dashboardTitle">Tableau de bord</h2>
+    <p>Retrouvez votre avancement et accédez rapidement à la prochaine étape de votre démarche.</p>
+  </div>
+</header>
 
       <section className="dashboard-progress" aria-labelledby="dashboardProgressTitle">
         <div className="dashboard-progress-top">
