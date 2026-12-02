@@ -50,7 +50,8 @@ export function AdminPanel() {
   async function assignStudent(event) {
     event.preventDefault();
     if (!selectedStudent || !selectedSupervisor) return;
-    const {error} = await supabase.from("records").update({supervisor_id: selectedSupervisor}).eq("student_id", selectedStudent);
+    const {error: profileError} = await supabase.from("profiles").update({supervisor_id: selectedSupervisor}).eq("id", selectedStudent);
+    const {error} = profileError ? {error: profileError} : await supabase.from("records").update({supervisor_id: selectedSupervisor}).eq("student_id", selectedStudent);
     if (error) setMessage(error.message);
     else {
       setMessage("Les dossiers de l’étudiant ont été attribués à l’encadreur.");

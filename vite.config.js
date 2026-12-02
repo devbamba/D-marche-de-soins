@@ -5,6 +5,14 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   build: {
-    outDir: "dist"
+    outDir: "dist",
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/react") || id.includes("node_modules/react-dom")) return "react";
+          if (id.includes("node_modules/@supabase")) return "supabase";
+        }
+      }
+    }
   }
 });

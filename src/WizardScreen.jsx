@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FormScreens } from "./FormScreens.jsx";
+import { PedagogicalAssistant } from "./PedagogicalAssistant.jsx";
 
 export function WizardScreen({ steps, formProps, actions, onStepChange }) {
   const [currentStep, setCurrentStep] = useState(0);
@@ -77,6 +78,10 @@ export function WizardScreen({ steps, formProps, actions, onStepChange }) {
                     ))}
                   </dl>
                 </section>
+                <PedagogicalAssistant
+                  data={data}
+                  schema={formProps.schema}
+                />
                 <div className="wizard-finish-note">
                   <strong>Votre démarche est prête à être relue.</strong>
                   <span>Enregistrez le dossier dans ce navigateur ou ouvrez l’aperçu pour l’imprimer ou l’enregistrer en PDF.</span>

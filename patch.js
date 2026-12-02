@@ -1,5 +1,5 @@
 // Correctif « comptes séparés étudiant / encadreur » — à exécuter UNE SEULE FOIS à la racine du projet :
-//   node patch-comptes.mjs
+//   node patch.js
 // Il modifie app.js, src/AdminPanel.jsx et style.css. Rien n'est écrit si un repère est introuvable.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
@@ -97,7 +97,7 @@ replaceOnce(
 replaceOnce(
   app,
   "enregistrement du dossier",
-  /status:record\.status,\s*section_corrections:record\.sectionCorrections,\s*correction:record\.correction,\s*feedback:record\.feedback,\s*note:record\.note===""\?null:record\.note,\s*reviewed_at:record\.reviewedAt,\s*updated_at:savedAt,\s*submitted_at:record\.status==="submitted"\?savedAt:null/,
+  /status:record\.status,\s*updated_at:savedAt/,
   "updated_at:savedAt"
 );
 
@@ -153,4 +153,4 @@ if (!css.text.includes(".role-badge")) {
 
 console.log("✓ app.js, src/AdminPanel.jsx et style.css mis à jour.");
 console.log("  Étapes suivantes : remplacez src/AppShell.jsx et src/NavigationMenu.jsx par les fichiers fournis,");
-console.log("  exécutez 006_separation_roles.sql dans Supabase, puis lancez « npm run dev ».");
+console.log("  exécutez 007_separation_roles.sql dans Supabase, puis lancez « npm run dev ».");

@@ -3,6 +3,8 @@ import { LandingPage } from "./LandingPage.jsx";
 import { RecordsList } from "./RecordsList.jsx";
 import { AuthScreen } from "./AuthScreen.jsx";
 import { AdminPanel } from "./AdminPanel.jsx";
+import { PedagogicalLibrary } from "./PedagogicalLibrary.jsx";
+import { Dashboard } from "./Dashboard.jsx";
 import { supabase, supabaseConfigured } from "./lib/supabaseClient.js";
 
 const onboardingSteps = [
@@ -128,7 +130,7 @@ export function AppShell({ onReady }) {
       }
     }
     setOnboardingStep(null);
-    setView("app");
+    setView("dashboard");
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
@@ -148,6 +150,13 @@ export function AppShell({ onReady }) {
   if (supabaseConfigured && !authReady) return <main className="auth-loading">Chargement de votre espace…</main>;
   if (supabaseConfigured && !session) return <AuthScreen />;
 
+  const displayName = session?.user?.user_metadata?.first_name
+    || session?.user?.user_metadata?.given_name
+    || session?.user?.user_metadata?.full_name
+    || session?.user?.email?.split("@")[0]
+    || "Utilisateur";
+  const userInitial = displayName.trim().charAt(0).toUpperCase() || "U";
+
   return (
     <>
       {role === "student" && <LandingPage hidden={currentView !== "landing"} />}
@@ -158,7 +167,6 @@ export function AppShell({ onReady }) {
             <div>
               <h1 className="sr-only">Démarche de Soins</h1>
               {role === "student" && <button type="button" className="back-home" id="backHome">← Accueil</button>}
-              {supabaseConfigured && <span className="role-badge">{roleLabels[role]}</span>}
             </div>
           </div>
           <button type="button" className="appearance-toggle" id="appearanceToggle" data-appearance-toggle aria-label="Choisir l’apparence" aria-expanded="false" aria-controls="appearanceMenu" title="Choisir l’apparence">
@@ -171,6 +179,10 @@ export function AppShell({ onReady }) {
             <button type="button" className="appearance-option" data-appearance="light">Clair</button>
             <button type="button" className="appearance-option" data-appearance="dark">Sombre</button>
           </div>
+          <button type="button" className="account-trigger" id="accountTrigger" aria-expanded="false" aria-controls="nav" aria-label="Ouvrir le menu du compte">
+            <span className="account-avatar" aria-hidden="true">{userInitial}</span>
+            <span className="account-arrow" aria-hidden="true" />
+          </button>
           <nav id="nav" className="nav hidden" aria-label="Navigation principale"/>
         </header>
         <button type="button" className="btn alt install-app hidden" id="installApp">Installer l’application</button>
@@ -205,9 +217,24 @@ export function AppShell({ onReady }) {
           <div id="recordsList"><RecordsList supervisorView={supervisorView}/></div>
         </section>
         {role === "admin" && <div className={currentView === "admin" ? "" : "hidden"}><AdminPanel/></div>}
+        <div className={currentView === "library" ? "" : "hidden"}>
+          <PedagogicalLibrary/>
+        </div>
+        <div className={currentView === "dashboard" ? "" : "hidden"}>
+          <Dashboard/>
+        </div>
+        <div className={currentView === "profile" ? "" : "hidden"}>
+          <section className="profile-panel" aria-labelledby="profileHeading">
+            <h2 id="profileHeading">Mon profil</h2>
+            <div className="profile-card">
+              <span className="profile-large-avatar" aria-hidden="true">{userInitial}</span>
+              <div><strong>{displayName}</strong><span>{session?.user?.email || ""}</span><small>{roleLabels[role]}</small></div>
+            </div>
+          </section>
+        </div>
         <div id="msg" className="msg" role="alert"/>
         <div id="status" className="status" role="status"/>
-        <div id="form" className={currentView === "records" || currentView === "admin" ? "hidden" : ""}/>
+        <div id="form" className={currentView === "records" || currentView === "admin" || currentView === "library" || currentView === "dashboard" || currentView === "profile" ? "hidden" : ""}/>
         <pre id="out" className="hidden"/>
         <section id="pdfPreview" className="pdf-preview hidden" aria-labelledby="pdfPreviewHeading">
           <div className="pdf-preview-toolbar">
