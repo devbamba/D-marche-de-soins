@@ -692,6 +692,7 @@ fieldset>.lab{margin:0 0 8px}
 .action-label{margin-left:5px;color:var(--ink);font-size:.75rem;font-weight:750;vertical-align:middle}
 .appearance-menu{top:calc(100% + 10px);right:112px;padding:8px;border-radius:13px;box-shadow:0 16px 36px #06152f25}
 .appearance-option{padding:9px 11px;border-radius:8px}
+.account-trigger{margin-left:auto}
 .nav{top:calc(100% + 10px);left:auto;right:0;width:min(320px,calc(100vw - 24px));border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:0 18px 45px #06152f26}
 .nav.is-open{overflow-y:auto}
 
