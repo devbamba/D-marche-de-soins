@@ -7,6 +7,7 @@ import { PedagogicalLibrary } from "./PedagogicalLibrary.jsx";
 import { Dashboard } from "./Dashboard.jsx";
 import { supabase, supabaseConfigured } from "./lib/supabaseClient.js";
 import { Icon } from "./Icon.jsx";
+import { ThemeToggle } from "./ThemeToggle.jsx";
 
 const onboardingSteps = [
   {
@@ -163,6 +164,26 @@ return (
   <>
     {role === "student" && <LandingPage hidden={currentView !== "landing"} />}
     <div className={`wrap app-view${currentView === "landing" ? " hidden" : ""}`} id="appView">
+      <header className="top">
+        <div className="app-brand">
+          {role === "student" ? (
+            <button type="button" className="app-logo-link" id="backHome" aria-label="Retour à la page d’accueil">
+              <img className="app-logo" src="./icon-192.png" alt=""/>
+            </button>
+          ) : (
+            <img className="app-logo" src="./icon-192.png" alt="Démarche de Soins"/>
+          )}
+          <div>
+            <h1 className="sr-only">Démarche de Soins</h1>
+          </div>
+        </div>
+        <button type="button" className="account-trigger" id="accountTrigger" aria-expanded="false" aria-controls="nav" aria-label="Ouvrir le menu du compte">
+          <span className="account-avatar" aria-hidden="true">{userInitial}</span>
+          <span className="account-arrow" aria-hidden="true" />
+        </button>
+        {role === "student" && <ThemeToggle className="app-theme-toggle" />}
+        <nav id="nav" className="nav hidden" aria-label="Navigation principale"/>
+      </header>
       {role === "student" && (
         <nav className="app-side" aria-label="Navigation">
           <button type="button" data-view="dashboard" aria-current={currentView === "dashboard" ? "page" : undefined}>
@@ -180,20 +201,6 @@ return (
         </nav>
       )}
       <div className="app-main">
-        <header className="top">
-          <div className="app-brand">
-            <img className="app-logo" src="./icon-192.png" alt="Démarche de Soins"/>
-            <div>
-              <h1 className="sr-only">Démarche de Soins</h1>
-              {role === "student" && <button type="button" className="back-home" id="backHome">Accueil</button>}
-            </div>
-          </div>
-          <button type="button" className="account-trigger" id="accountTrigger" aria-expanded="false" aria-controls="nav" aria-label="Ouvrir le menu du compte">
-            <span className="account-avatar" aria-hidden="true">{userInitial}</span>
-            <span className="account-arrow" aria-hidden="true" />
-          </button>
-          <nav id="nav" className="nav hidden" aria-label="Navigation principale"/>
-        </header>
         <button type="button" className="btn alt install-app hidden" id="installApp">Installer l’application</button>
         <div className={currentView === "records" ? "" : "hidden"}><TrashPanel/></div>
         <section id="recordsPanel" className={`records-panel${currentView === "records" ? "" : " hidden"}`} aria-labelledby="recordsHeading">

@@ -90,15 +90,16 @@ export function WizardScreen({ steps, formProps, actions, onStepChange }) {
               </>
             )}
             <FormScreens {...formProps} data={data} stage={index} />
-            <div className="wizard-controls">
-              <button
-                type="button"
-                className="btn alt wizard-previous"
-                disabled={index === 0}
-                onClick={() => onStepChange(currentStep - 1)}
-              >
-                ← Précédent
-              </button>
+            <div className={`wizard-controls${index === 0 ? " is-first-step" : ""}`}>
+              {index > 0 && (
+                <button
+                  type="button"
+                  className="btn alt wizard-previous"
+                  onClick={() => onStepChange(currentStep - 1)}
+                >
+                  ← Précédent
+                </button>
+              )}
               {index < steps.length - 1 && (
                 <button
                   type="button"

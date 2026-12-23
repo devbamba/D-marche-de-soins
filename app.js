@@ -29,6 +29,7 @@ const S = [
   {id:"adresse",l:"Adresse du domicile",ty:"text",full:1},
   {id:"entree",l:"Date d’entrée",ty:"date",req:1},
   {id:"lieu",l:"Lieu d’hospitalisation (service)",ty:"text",req:1},
+  {id:"perception_maladie",l:"Perception par le client de sa maladie",ty:"area",full:1},
   {id:"diag",l:"Diagnostic d’entrée",ty:"text",req:1,full:1}
  ]},
  {id:"b", t:"Antécédents", f:[
@@ -121,32 +122,6 @@ function initializeAppearance(){
   }
 
   applyAppearance(appearance);
-  updateAppearanceMenu(appearance);
-}
-
-function saveAppearance(appearance){
-  if(!["system","light","dark"].includes(appearance)) return;
-
-  applyAppearance(appearance);
-  updateAppearanceMenu(appearance);
-
-  try{
-    localStorage.setItem(APPEARANCE_KEY,appearance);
-  }catch(error){
-    setAppMessage(`L’apparence a changé, mais la préférence n’a pas pu être enregistrée : ${error instanceof Error?error.message:"stockage indisponible"}`);
-  }
-}
-
-function updateAppearanceMenu(appearance){
-  document.querySelectorAll("[data-appearance]").forEach(button=>{
-    const selected=button.dataset.appearance===appearance;
-    button.setAttribute("aria-pressed",String(selected));
-  });
-}
-
-function closeAppearanceMenu(){
-  document.querySelectorAll(".appearance-menu").forEach(menu=>menu.classList.add("hidden"));
-  document.querySelectorAll("[data-appearance-toggle]").forEach(button=>button.setAttribute("aria-expanded","false"));
 }
 
 function closeNavigationMenu({restoreFocus=false}={}){
@@ -172,14 +147,6 @@ function closeNavigationMenu({restoreFocus=false}={}){
   }
 
   if(restoreFocus && trigger) trigger.focus();
-}
-
-function closeLandingNavigation({restoreFocus=false}={}){
-  $("#landingNav").classList.remove("is-open");
-  $("#landingMenuToggle").setAttribute("aria-expanded","false");
-  $("#landingMenuToggle").setAttribute("aria-label","Ouvrir le menu de navigation");
-
-  if(restoreFocus) $("#landingMenuToggle").focus();
 }
 
 async function setRecordsView(show){
@@ -266,6 +233,8 @@ function setupWizard(){
     schema:S,
     needs:BESOINS,
     aspects:ASPECTS,
+    aspectLabelOverrides:ASPECT_LABEL_OVERRIDES,
+    needTableHeaderOverrides:NEED_TABLE_HEADER_OVERRIDES,
     columns:COLS,
     hints:HINTS,
     dynamic:DYN,
@@ -379,14 +348,6 @@ if (unmetNeedMatch) {
       const signsMatch=key.match(/^rel_(\d+)_signes$/);
 
       if(signsMatch) data[`rel_${signsMatch[1]}_auto`]=String(value||"").trim()?"MANUAL":"";
-
-      // Lorsqu'une évaluation est rattachée à un plan, reprendre les
-      // objectifs et indicateurs de ce plan comme point de comparaison.
-      const evaluationPlanMatch=key.match(/^eval_(\d+)_plan$/);
-
-      if(evaluationPlanMatch){
-        syncEvaluationFromPlan(Number(evaluationPlanMatch[1]));
-      }
 
       const field=document.querySelector(`[data-k="${CSS.escape(key)}"]`);
       field?.classList.remove("bad");
@@ -509,18 +470,54 @@ const BESOINS = [
   ["hygiene","Être propre et protéger ses téguments"],
   ["dangers","Éviter les dangers"],
   ["communiquer","Communiquer avec ses semblables"],
-  ["croyances","Agir selon ses croyances et ses valeurs"],
-  ["occuper","S’occuper en vue de se réaliser"],
+  ["croyances","Agir selon ses croyances"],
+  ["occuper","S’occuper de façon à se sentir utile"],
   ["recreer","Se récréer"],
   ["apprendre","Apprendre"]
 ];
 
 const ASPECTS = [["bio","Biologique"],["psy","Psychologique"],["socio","Sociologique"]];
+const ASPECT_LABEL_OVERRIDES = {
+  respirer:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  boire_manger:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  eliminer:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  mouvoir:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  dormir:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  vetir:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  temperature:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  hygiene:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  dangers:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  communiquer:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  croyances:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  occuper:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  recreer:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"],
+  apprendre:["BIO-PHYSIOLOGIQUE","PSYCHOLOGIQUE","SOCIO-CULTURELLE"]
+};
 
 const COLS = [
   ["obs","Ce que l’on observe et ce que le client ou l’accompagnant dit"],
   ["dos","Ce que l’on lit dans le dossier médical et ce que les autres membres de l’équipe disent"]
 ];
+
+const PATIENT_OBSERVATION_HEADER = {
+  dimensions:"DIMENSIONS",
+  columns:{obs:"CE QUE L’ON OBSERVE ET CE QUE LE MALADE OU L’ACCOMPAGNANT DIT"}
+};
+const NEED_TABLE_HEADER_OVERRIDES = {
+  boire_manger:PATIENT_OBSERVATION_HEADER,
+  eliminer:PATIENT_OBSERVATION_HEADER,
+  mouvoir:PATIENT_OBSERVATION_HEADER,
+  dormir:PATIENT_OBSERVATION_HEADER,
+  vetir:PATIENT_OBSERVATION_HEADER,
+  temperature:PATIENT_OBSERVATION_HEADER,
+  hygiene:PATIENT_OBSERVATION_HEADER,
+  dangers:PATIENT_OBSERVATION_HEADER,
+  communiquer:PATIENT_OBSERVATION_HEADER,
+  croyances:PATIENT_OBSERVATION_HEADER,
+  occuper:PATIENT_OBSERVATION_HEADER,
+  recreer:PATIENT_OBSERVATION_HEADER,
+  apprendre:PATIENT_OBSERVATION_HEADER
+};
 
 
 function buildUnmetNeedActions(needLabel) {
@@ -566,20 +563,76 @@ function syncUnmetActionsFromNeed(needLabel) {
 
 /* Pistes d’observation : [biologique, psychologique, sociologique] */
 const HINTS = {
-  respirer:["Fréquence et rythme respiratoires, SpO₂, toux, expectorations, dyspnée, cyanose, tirage, oxygénothérapie, intégrité des voies respiratoires, rhinorrhée, présence d’un crachoir, d’une canule de trachéotomie et d’une sonde à oxygène","Anxiété, sensation d’étouffement, peur de manquer d’air","Tabagisme, exposition à la fumée ou à la poussière, aération du logement et du lieu de travail"],
-  boire_manger:["Appétit, quantité mangée et bue, mastication, déglutition, nausées, vomissements, état de la bouche, poids, régime prescrit","Plaisir de manger, refus ou compulsion, dégoût, stress lié à l’alimentation","Habitudes et interdits alimentaires, moyens pour s’alimenter, repas seul ou en famille, aide pour manger"],
-  eliminer:["Urines (quantité, aspect), selles (fréquence, aspect), constipation, diarrhée, sueurs, sonde urinaire, couche, vomissements, menstrues (fréquence, durée, abondance, aménorrhée, dysménorrhée, leucorrhée)","Gêne, pudeur ou honte liées à la sonde, à la couche ou à l’incontinence","Accès aux toilettes, intimité, aide nécessaire pour éliminer"],
-  mouvoir:["Mobilité, force musculaire, équilibre, douleur, alitement, posture, aides techniques (canne, fauteuil), risque de chute","Motivation à bouger, peur de tomber ou d’avoir mal","Activité physique habituelle, postures et efforts liés au travail, aide de l’entourage pour se déplacer"],
-  dormir:["Durée et qualité du sommeil, réveils nocturnes, somnolence, douleur ou toux gênant le sommeil, traitement sédatif","Anxiété, ruminations, cauchemars, fatigue ressentie","Bruit, lumière, partage de la chambre, rythme de travail, habitudes de sommeil"],
-  vetir:["Capacité à s’habiller seul, dextérité, tenue adaptée à la température, vêtements propres, perfusion ou sonde gênant l’habillage","Image de soi, pudeur, souci de l’apparence","Habitudes vestimentaires, tenue liée à la religion ou à la culture, moyens de se vêtir"],
-  temperature:["Température, frissons, sueurs, peau chaude ou froide, fièvre, vêtements et couvertures, signes de déshydratation","Sensation de chaud ou de froid, inconfort, inquiétude liée à la fièvre","Chaleur et ventilation de l’environnement, literie disponible, habitudes face à la fièvre"],
-  hygiene:["État de la peau (plaies, escarres, rougeurs, œdèmes), hygiène corporelle et buccale, cheveux, ongles, odeurs, autonomie pour la toilette","Image du corps, souci de propreté, pudeur","Habitudes d’hygiène, accès à l’eau et au savon, aide pour la toilette"],
-  dangers:["État de conscience, orientation, douleur, risque de chute, risque infectieux (sonde, voie veineuse), allergies, traitements à risque","Peur, agitation, confusion, anxiété, confiance envers l’équipe","Environnement sûr, présence de l’entourage, alcool et tabac, connaissance des risques"],
-  communiquer:["Vue, audition, élocution, langage, orientation, état de conscience, expression non verbale","Humeur, émotions exprimées, repli, agressivité, estime de soi, besoin de parler","Langue parlée, entourage et visites, relations avec les soignants, rôle dans la famille"],
-  croyances:["Capacité physique à pratiquer sa religion (prier, se déplacer)","Foi, sens donné à la maladie, espoir, angoisse, besoin de soutien spirituel","Religion, pratiques et interdits, visite d’un guide religieux, recours aux soins traditionnels"],
-  occuper:["Capacité physique à travailler ou à avoir une activité, fatigue, énergie","Sentiment d’utilité, estime de soi, inquiétude pour le travail et la famille, motivation","Profession, rôle dans la famille, revenus, effet de la maladie sur le travail"],
-  recreer:["Énergie et capacité physique pour les loisirs","Ennui, plaisir, humeur, intérêt pour les activités, moral","Loisirs habituels, vie sociale, visites, accès à la radio, à la télévision, au téléphone"],
-  apprendre:["Concentration, mémoire, vue, audition, niveau de conscience, fatigue limitant l’apprentissage","Motivation, compréhension de la maladie, anxiété, ouverture à l’éducation","Niveau d’instruction, langue, connaissances sur la maladie et le traitement, rôle de l’entourage"]
+  respirer:[
+    "Intégrité du système respiratoire et de tous les systèmes qui entrent en jeu dans la respiration.\nFréquence\nAmplitude\nRythme\nBruits respiratoires\nTirages\nRéflexe de toux\nAspect des sécrétions\nColoration des téguments\nAutres",
+    "Influence des émotions sur la respiration",
+    "Influence du milieu\nInfluence de la culture"
+  ],
+  boire_manger:[
+    "Intégrité des voies digestives\nRation alimentaire\nHoraire des repas en fonction de la faim et de la soif",
+    "Influence des émotions sur ce besoin\nValeur accordée à la nourriture",
+    "Influence de la culture sur l’alimentation\nHabitudes sociales reliées à ce besoin\nHabitudes reliées aux boissons alcooliques"
+  ],
+  eliminer:[
+    "Intégrité des voies d’élimination\nCaractéristiques des selles, urines, sueurs, salives, etc.\nConsistance\nQuantité\nAspect\nFréquence des défécations, mictions, transpiration, etc.",
+    "Influence des émotions sur ce besoin",
+    "Influence de la culture et de l’environnement\nApprentissage dans l’utilisation des nouveaux effets (matériel hospitalier)\nMesures d’hygiène"
+  ],
+  mouvoir:[
+    "Intégrité des systèmes ostéo-musculaires\nPosture\nMouvement\nInfluence de la mobilité sur le système cardiovasculaire et respiratoire\nInfluence de l’immobilité\nÉtat des téguments",
+    "Influence des émotions sur ce besoin (tremblements, rythmes des mouvements, agitation)",
+    "Influence de la culture et de l’environnement"
+  ],
+  dormir:[
+    "Caractéristiques du sommeil selon les besoins du corps\nHeures de sommeil",
+    "Influence des émotions sur ce besoin\nAbsorption de médicaments ou recours à des moyens pour faciliter le sommeil",
+    "Influence de la culture et de l’environnement\nHabitudes de vie\nHeures du coucher\nRituel au coucher\nFacteurs de perturbation du sommeil"
+  ],
+  vetir:[
+    "Intégrité des membres\nCapacité de choisir ses vêtements",
+    "Influence des émotions sur ce besoin\nAttitudes face à l’habillement (pudeur, réserve)",
+    "Influence de la culture et de l’environnement\nExigences d’intimité"
+  ],
+  temperature:[
+    "Appréciation de la température\nRégulation de la température en fonction de l’âge et des besoins de l’organisme",
+    "Influence des émotions sur la température corporelle",
+    "Influence de la culture et de l’environnement\nHabitudes adoptées pour se réchauffer ou se refroidir"
+  ],
+  hygiene:[
+    "Intégrité et état de la peau et des phanères (cheveux, ongles)",
+    "Influence des émotions sur ce besoin",
+    "Influence de la culture et de l’environnement\nConditions d’hygiène"
+  ],
+  dangers:[
+    "Intégrité des sens\nMesures individuelles pour prévenir les maladies et les accidents",
+    "Mesures individuelles pour maintenir la sécurité psychologique et prévenir l’insécurité\nCapacité d’adaptation",
+    "Influences socioculturelles"
+  ],
+  communiquer:[
+    "Intégrité des sens\nExpressions verbales et non verbales qui caractérisent l’individu\nStade de croissance et de développement",
+    "Influences des émotions sur la façon de communiquer et sur le contenu exprimé\nAcceptation de sa façon de communiquer",
+    "Influences de la culture et de l’éducation sur la façon de communiquer"
+  ],
+  croyances:[
+    "Comportements qui permettent la satisfaction du besoin",
+    "Influence des émotions\nMoyens utilisés pour exprimer ses croyances religieuses et socioculturelles",
+    "Influences de la culture et du milieu sur l’idéologie"
+  ],
+  occuper:[
+    "Intégrité physique et des sens\nStade de croissance et de développement",
+    "Influence de l’état psychologique sur la capacité et la façon de se réaliser",
+    "Influences de la culture et du milieu sur la réalisation de soi\nAppartenance à des groupes sociaux\nNormes sociales"
+  ],
+  recreer:[
+    "Intégrité du système musculaire\nIntégrité du système nerveux\nÂge et stade de développement",
+    "Influence des émotions\nEffets recherchés",
+    "Influences de la culture et du milieu sur le choix des loisirs\nLoisirs pratiqués"
+  ],
+  apprendre:[
+    "Intégrité physique\nStyle d’apprentissage\nStade de développement",
+    "Influence de l’état psychologique (les émotions) sur le désir d’apprendre",
+    "Influences de la culture et du milieu sur l’apprentissage\nMoyens privilégiés pour apprendre"
+  ]
 };
 
 async function refreshRecords(){
@@ -986,11 +1039,14 @@ export function buildReportProps(values){
 
   const needSections=BESOINS.map(([id,label],index)=>({
     title:`${index+1}. ${label}`,
-    headings:["Aspect",COLS[0][1],COLS[1][1]],
-    rows:ASPECTS.map(aspect=>[
-      aspect[1],
-      values[`${id}_${aspect[0]}_obs`]||"",
-      values[`${id}_${aspect[0]}_dos`]||""
+    headings:[
+      NEED_TABLE_HEADER_OVERRIDES[id]?.dimensions||"Aspect",
+      ...COLS.map(([columnId,label])=>NEED_TABLE_HEADER_OVERRIDES[id]?.columns?.[columnId]||label)
+    ],
+    rows:ASPECTS.map(([aspectId,aspectLabel],aspectIndex)=>[
+      ASPECT_LABEL_OVERRIDES[id]?.[aspectIndex]||aspectLabel,
+      values[`${id}_${aspectId}_obs`]||"",
+      values[`${id}_${aspectId}_dos`]||""
     ]).filter(([,observations,dossier])=>observations||dossier)
   }));
 
@@ -1004,97 +1060,48 @@ export function buildReportProps(values){
     if(need||actions) unmetRows.push([need,actions]);
   }
 
-  const objectiveRows=[];
+  const interventionRows=[];
 
   for(let i=0;i<needCount;i++){
-    const objective=values[`obj_${i}_txt`]||"";
+    const need=values[`nonsat_${i}_besoin`]||"";
+    const actions=values[`int_${i}_actions`]||"";
+    const difficulties=values[`int_${i}_difficultes`]||"";
+    const suppleance=values[`int_${i}_suppleance`]||"";
     const interventions=values[`int_${i}_txt`]||"";
-
-    if(objective||interventions) objectiveRows.push([objective,interventions]);
+    if(actions||difficulties||suppleance||interventions){
+      interventionRows.push([
+        [need?`Besoin : ${need}`:"",actions].filter(Boolean).join("\n"),
+        difficulties,
+        suppleance,
+        interventions
+      ]);
+    }
   }
 
   const planRows=[];
 
-  // Ancien plan organisé par besoin : conservé pour les dossiers déjà remplis.
-  for(let i=0;i<needCount;i++){
-    const date=values[`plan_${i}_date`]||"";
-    const need=values[`nonsat_${i}_besoin`]||"";
-    const objective=values[`obj_${i}_txt`]||"";
-    const interventions=values[`int_${i}_txt`]||"";
-    const delegated=values[`plan_${i}_deleg`]||"";
-    const evaluationDate=values[`plan_${i}_edate`]?fdt(values[`plan_${i}_edate`]):"";
-    const evaluation=values[`plan_${i}_eval`]||"";
-
-    if(date||need||objective||interventions||delegated||evaluationDate||evaluation){
-      planRows.push([
-        [date?fdt(date):"",need].filter(Boolean).join("\n"),
-        objective,
-        interventions,
-        delegated,
-        [evaluationDate,evaluation].filter(Boolean).join("\n")
-      ]);
-    }
-  }
-
-  // Plans structurés reliés aux diagnostics.
   const careCount=Math.min(Math.max(parseInt(values.care_n)||1,1),MAX_ROWS);
 
   for(let i=0;i<careCount;i++){
-    const reference=String(values[`care_${i}_diagnostic`]||"");
-    const match=reference.match(/^(dreel|drisk)_(\d+)$/);
-    let diagnosis="Diagnostic à sélectionner ou à vérifier";
-
-    if(match){
-      const diagnosticText=String(values[`${match[1]}_${match[2]}_txt`]||"").trim();
-
-      if(diagnosticText) diagnosis=diagnosticText;
-      else diagnosis="Diagnostic supprimé ou non renseigné — vérifier le lien";
-    }
-
+    const problem=String(values[`care_${i}_besoin`]||"").trim();
+    const date=String(values[`care_${i}_date`]||"");
     const objective=String(values[`care_${i}_objectif`]||"").trim();
-    const indicator=String(values[`care_${i}_indicateur`]||"").trim();
-    const ownRole=String(values[`care_${i}_role_propre`]||"").trim();
-    const prescription=String(values[`care_${i}_prescription`]||"").trim();
-    const collaboration=String(values[`care_${i}_collaboration`]||"").trim();
-    const frequency=String(values[`care_${i}_frequence`]||"").trim();
-    const deadline=String(values[`care_${i}_echeance`]||"").trim();
-    const evaluation=String(values[`care_${i}_evaluation`]||"").trim();
-    const result=String(values[`care_${i}_resultat`]||"").trim();
-    const adjustment=String(values[`care_${i}_reajustement`]||"").trim();
+    const interventionDate=String(values[`care_${i}_intervention_date`]||"");
+    const interventionTime=String(values[`care_${i}_intervention_heure`]||"");
+    const interventionNature=String(values[`care_${i}_intervention_nature`]||"").trim();
+    const evaluationDate=String(values[`care_${i}_evaluation_date`]||"");
+    const evaluationTime=String(values[`care_${i}_evaluation_heure`]||"");
+    const evaluationResults=String(values[`care_${i}_evaluation_resultats`]||"").trim();
 
-    if([reference,objective,indicator,ownRole,prescription,collaboration,frequency,deadline,evaluation,result,adjustment].some(Boolean)){
+    if([date,problem,objective,interventionDate,interventionTime,interventionNature,evaluationDate,evaluationTime,evaluationResults].some(Boolean)){
       planRows.push([
-        [diagnosis,frequency?`Fréquence : ${frequency}`:"",deadline?`Échéance : ${deadline}`:""].filter(Boolean).join("\n"),
-        [objective,indicator?`Indicateur attendu : ${indicator}`:""].filter(Boolean).join("\n"),
-        [ownRole?`Rôle propre :\n${ownRole}`:"",collaboration?`Collaboration :\n${collaboration}`:""].filter(Boolean).join("\n\n"),
-        prescription?`Soins sur prescription :\n${prescription}`:"",
-        [evaluation?`État : ${evaluation}`:"",result?`Résultat observé : ${result}`:"",adjustment?`Réajustement : ${adjustment}`:""].filter(Boolean).join("\n\n")
-      ]);
-    }
-  }
-
-  // Historique des évaluations successives.
-  // Chaque ligne conserve un instantané du diagnostic et des objectifs attendus.
-  const evaluationCount=Math.min(Math.max(parseInt(values.eval_n)||1,1),MAX_ROWS);
-
-  for(let i=0;i<evaluationCount;i++){
-    const date=String(values[`eval_${i}_date`]||"");
-    const diagnostic=String(values[`eval_${i}_diagnostic_snapshot`]||"").trim();
-    const objective=String(values[`eval_${i}_objectif_attendu`]||"").trim();
-    const indicator=String(values[`eval_${i}_indicateur_attendu`]||"").trim();
-    const observed=String(values[`eval_${i}_resultat_observe`]||"").trim();
-    const status=String(values[`eval_${i}_statut`]||"").trim();
-    const analysis=String(values[`eval_${i}_analyse`]||"").trim();
-    const decision=String(values[`eval_${i}_decision`]||"").trim();
-    const adjustment=String(values[`eval_${i}_reajustement`]||"").trim();
-
-    if([date,diagnostic,objective,indicator,observed,status,analysis,decision,adjustment].some(Boolean)){
-      planRows.push([
-        ["ÉVALUATION DE SUIVI",date?fdt(date):"Date non renseignée",diagnostic].filter(Boolean).join("\n"),
-        [objective,indicator?`Indicateur attendu : ${indicator}`:""].filter(Boolean).join("\n"),
-        [observed?`Résultat observé :\n${observed}`:"",analysis?`Analyse :\n${analysis}`:""].filter(Boolean).join("\n\n"),
-        decision?`Décision de suivi : ${decision}`:"",
-        [status?`État : ${status}`:"",adjustment?`Réajustement retenu :\n${adjustment}`:""].filter(Boolean).join("\n\n")
+        date?fdtUs(date):"",
+        problem,
+        objective,
+        [interventionDate?fdt(interventionDate):"",interventionTime].filter(Boolean).join("\n"),
+        interventionNature,
+        [evaluationDate?fdt(evaluationDate):"",evaluationTime].filter(Boolean).join("\n"),
+        evaluationResults
       ]);
     }
   }
@@ -1108,10 +1115,10 @@ export function buildReportProps(values){
     relationshipRows:reportRows(values,"rel"),
     realDiagnosisRows:reportRows(values,"dreel"),
     riskDiagnosisRows:reportRows(values,"drisk"),
-    objectiveRows,
+    interventionRows,
     medicalRows:reportMedicalRows(values),
     planRows,
-    headings:["Plan / diagnostic / date","Objectif et indicateur attendu","Interventions / résultats observés","Prescription / décision de suivi","Évaluation et réajustement"]
+    headings:["Date","Problème de soins infirmiers","Objectifs de soins (actions attendues)","Date et heure","Nature","Date et heure","Résultats"]
   };
 }
 
@@ -1520,10 +1527,7 @@ const DYN={
     add:"Ajouter un besoin",
     f:[
       ["besoin","Besoin non satisfait","sel"],
-      ["actions","Actions montrant la non satisfaction du besoin","area"],
-      ["rang","Ordre de priorité (1 = le plus prioritaire)","rank"],
-      ["priorite","Niveau de priorité clinique","priority"],
-      ["justif","Justification de la priorité","area"]
+      ["actions","Actions montrant la non satisfaction du besoin","area"]
     ]
   },
 
@@ -1533,7 +1537,7 @@ const DYN={
       ["besoin","Besoin non satisfait concerné","sel"],
       ["prob","Problème","text"],
       ["cause","Cause ou facteur lié","text"],
-      ["signes","Signes et symptômes / données cliniques","area"]
+      ["signes","Signes et symptômes","area"]
     ]
   },
 
@@ -1566,35 +1570,17 @@ const DYN={
   },
 
   care:{
-    add:"Ajouter un plan pour un diagnostic",
+    add:"Ajouter un plan de soins",
     f:[
-      ["diagnostic","Diagnostic infirmier concerné","diagnostic"],
-      ["objectif","Objectif de soins mesurable","area"],
-      ["indicateur","Critère de résultat / indicateur attendu","area"],
-      ["role_propre","Interventions relevant du rôle propre infirmier","area"],
-      ["prescription","Soins sur prescription médicale","area"],
-      ["collaboration","Interventions en collaboration","area"],
-      ["frequence","Fréquence / moment de réalisation","text"],
-      ["echeance","Échéance prévue","text"],
-      ["evaluation","État d’atteinte de l’objectif (synthèse)","evaluation"],
-      ["resultat","Résultat observé / données de réévaluation (synthèse)","area"],
-      ["reajustement","Réajustement du plan (synthèse)","area"]
-    ]
-  },
-
-  eval:{
-    add:"Ajouter une évaluation de suivi",
-    f:[
-      ["plan","Plan de soins concerné","care-plan"],
-      ["diagnostic_snapshot","Diagnostic concerné (instantané conservé)","area"],
-      ["date","Date et heure de l’évaluation","datetime"],
-      ["objectif_attendu","Objectif attendu au moment de l’évaluation","area"],
-      ["indicateur_attendu","Indicateur / critère attendu","area"],
-      ["resultat_observe","Résultat observé / données de suivi","area"],
-      ["statut","État d’atteinte de l’objectif","evaluation"],
-      ["analyse","Analyse de l’écart entre résultat attendu et observé","area"],
-      ["decision","Décision de suivi","decision"],
-      ["reajustement","Réajustement retenu et actions à poursuivre","area"]
+      ["date","Date","date"],
+      ["besoin","Problème de soins infirmiers","sel"],
+      ["objectif","Objectifs de soins (actions attendues)","area"],
+      ["intervention_date","Date de l’intervention","date"],
+      ["intervention_heure","Heure de l’intervention","time"],
+      ["intervention_nature","Nature","area"],
+      ["evaluation_date","Date de l’évaluation","date"],
+      ["evaluation_heure","Heure de l’évaluation","time"],
+      ["evaluation_resultats","Résultats","area"]
     ]
   }
 };
@@ -1633,28 +1619,6 @@ function syncRelationSignsFromNeed(index){
   }else{
     data[autoKey]="MANUAL";
   }
-}
-
-function syncEvaluationFromPlan(index){
-  const reference=String(data[`eval_${index}_plan`]||"").trim();
-  const match=reference.match(/^care_(\d+)$/);
-
-  if(!match) return;
-
-  const planIndex=Number(match[1]);
-  const diagnosticReference=String(data[`care_${planIndex}_diagnostic`]||"");
-  const diagnosticMatch=diagnosticReference.match(/^(dreel|drisk)_(\d+)$/);
-
-  let diagnosticText="";
-
-  if(diagnosticMatch){
-    diagnosticText=String(data[`${diagnosticMatch[1]}_${diagnosticMatch[2]}_txt`]||"").trim();
-  }
-
-  // Enregistrer un instantané des informations du plan au moment du suivi.
-  data[`eval_${index}_diagnostic_snapshot`]=diagnosticText || "Diagnostic non renseigné dans le plan sélectionné";
-  data[`eval_${index}_objectif_attendu`]=String(data[`care_${planIndex}_objectif`]||"");
-  data[`eval_${index}_indicateur_attendu`]=String(data[`care_${planIndex}_indicateur`]||"");
 }
 
 function filledNeeds(){
@@ -1827,6 +1791,11 @@ function delRow(g,idx){
     for(let j=i;j<n-1;j++) data[`int_${j}_txt`]=data[`int_${j+1}_txt`]||"";
     delete data[`int_${n-1}_txt`];
 
+    ["actions","difficultes","suppleance"].forEach(k=>{
+      for(let j=i;j<n-1;j++) data[`int_${j}_${k}`]=data[`int_${j+1}_${k}`]||"";
+      delete data[`int_${n-1}_${k}`];
+    });
+
     ["date","deleg","edate","eval"].forEach(k=>{
       for(let j=i;j<n-1;j++) data[`plan_${j}_${k}`]=data[`plan_${j+1}_${k}`]||"";
       delete data[`plan_${n-1}_${k}`];
@@ -1873,6 +1842,24 @@ function fdt(v){
   const [d,t]=v.split("T");
 
   return d.split("-").reverse().join("/")+(t?" "+t:"");
+}
+
+function fdtUs(v){
+  if(!v) return "";
+
+  const [date,time]=v.split("T");
+  const isoMatch=date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const usMatch=date.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const year=Number(isoMatch?.[1]||usMatch?.[3]);
+  const month=Number(isoMatch?.[2]||usMatch?.[1]);
+  const day=Number(isoMatch?.[3]||usMatch?.[2]);
+  if(!year||year<1000||year>9999||!month||month>12||!day||day>31) return "";
+
+  const parsedDate=new Date(Date.UTC(year,month-1,day));
+  if(parsedDate.getUTCFullYear()!==year||parsedDate.getUTCMonth()!==month-1||parsedDate.getUTCDate()!==day) return "";
+
+  const formatted=`${String(month).padStart(2,"0")}/${String(day).padStart(2,"0")}/${year}`;
+  return formatted+(time?" "+time:"");
 }
 
 /* ===== 4. ÉVÉNEMENTS ===== */
@@ -1938,31 +1925,11 @@ window.addEventListener("demarche:dashboard-action",event=>{
 
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-open-app]")){
-    closeLandingNavigation();
-
     window.dispatchEvent(new CustomEvent("demarche:view",{detail:{view:"dashboard"}}));
 
     window.scrollTo({top:0,behavior:"auto"});
     return;
   }
-
-  const landingMenuToggle=e.target.closest("#landingMenuToggle");
-
-  if(landingMenuToggle){
-    const open=landingMenuToggle.getAttribute("aria-expanded")!=="true";
-
-    $("#landingNav").classList.toggle("is-open",open);
-    landingMenuToggle.setAttribute("aria-expanded",String(open));
-    landingMenuToggle.setAttribute("aria-label",open?"Fermer le menu de navigation":"Ouvrir le menu de navigation");
-
-    return;
-  }
-
-  if($("#landingNav").classList.contains("is-open")&&!e.target.closest("#landingNav")&&!e.target.closest("#landingMenuToggle")){
-    closeLandingNavigation();
-  }
-
-  if(e.target.closest("#landingNav a")) closeLandingNavigation();
 
   if(e.target.closest("#backHome")){
     closeNavigationMenu();
@@ -2026,28 +1993,6 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#importRecords")){ $("#importFile").click(); return; }
   if(e.target.closest("#installApp")){ installApp(); return; }
 
-  const appearanceToggle=e.target.closest("[data-appearance-toggle]");
-
-  if(appearanceToggle){
-    const menu=document.getElementById(appearanceToggle.getAttribute("aria-controls"));
-    const open=menu.classList.contains("hidden");
-
-    closeAppearanceMenu();
-
-    menu.classList.toggle("hidden",!open);
-    appearanceToggle.setAttribute("aria-expanded",String(open));
-
-    return;
-  }
-
-  const appearanceOption=e.target.closest("[data-appearance]");
-
-  if(appearanceOption){
-    saveAppearance(appearanceOption.dataset.appearance);
-    closeAppearanceMenu();
-    return;
-  }
-
   if(e.target.closest("[data-account-logout]")){
     closeNavigationMenu();
     if(supabaseConfigured) supabase.auth.signOut();
@@ -2091,8 +2036,6 @@ if (
   const menuToggle=e.target.closest("#accountTrigger, #menuToggle");
 
   if(menuToggle){
-    closeAppearanceMenu();
-
     const open=menuToggle.getAttribute("aria-expanded")!=="true";
     const nav=$("#nav");
 
@@ -2126,8 +2069,6 @@ if (
   }
 
   if(!e.target.closest("#nav")) closeNavigationMenu();
-
-  if(!e.target.closest(".appearance-menu")&&!e.target.closest("[data-appearance-toggle]")) closeAppearanceMenu();
 
   const t=e.target.closest("button");
 
@@ -2335,19 +2276,9 @@ window.addEventListener("appinstalled",()=>{
 
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape"){
-    const openAppearance=document.querySelector(".appearance-menu:not(.hidden)");
     const openNavigation=!$("#nav").classList.contains("hidden");
 
-    if(openAppearance){
-      const toggle=document.querySelector(`[aria-controls="${openAppearance.id}"]`);
-
-      closeAppearanceMenu();
-      toggle.focus();
-
-    }else if($("#landingNav").classList.contains("is-open")){
-      closeLandingNavigation({restoreFocus:true});
-
-    }else if(openNavigation){
+    if(openNavigation){
       closeNavigationMenu({restoreFocus:true});
     }
   }

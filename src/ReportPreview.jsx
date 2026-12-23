@@ -32,6 +32,13 @@ const REPORT_STYLES = String.raw`
 .report-document .report-grid-table--plan th:nth-child(3){width:24%}
 .report-document .report-grid-table--plan th:nth-child(4){width:19%}
 .report-document .report-grid-table--plan th:nth-child(5){width:20%}
+.report-document .report-grid-table--care-plan col:nth-child(1){width:12%}
+.report-document .report-grid-table--care-plan col:nth-child(2){width:15%}
+.report-document .report-grid-table--care-plan col:nth-child(3){width:20%}
+.report-document .report-grid-table--care-plan col:nth-child(4){width:11%}
+.report-document .report-grid-table--care-plan col:nth-child(5){width:15%}
+.report-document .report-grid-table--care-plan col:nth-child(6){width:11%}
+.report-document .report-grid-table--care-plan col:nth-child(7){width:16%}
 .report-document .report-grid-table--wide{font-size:7.2pt}
 .report-document .report-grid-table--wide th,.report-document .report-grid-table--wide td{padding:4px 5px}
 .report-document .report-empty{padding:9px 11px;border:1px dashed #cbd5e1;border-radius:6px;color:#64748b;background:#fafbfd;font-style:italic}
@@ -224,6 +231,7 @@ function TableSection({ title, headings = [], rows = [], tableKind = "" }) {
     "report-grid-table",
     tableKind === "needs" ? "report-grid-table--needs" : "",
     tableKind === "plan" ? "report-grid-table--plan" : "",
+    tableKind === "care-plan" ? "report-grid-table--care-plan" : "",
     wide ? "report-grid-table--wide" : ""
   ].filter(Boolean).join(" ");
 
@@ -233,14 +241,42 @@ function TableSection({ title, headings = [], rows = [], tableKind = "" }) {
 
       <div className="report-table-wrap">
         <table className={className}>
-          <thead>
-            <tr>
+          {tableKind === "care-plan" && (
+            <colgroup>
               {headings.map((heading, index) => (
-                <th scope="col" key={`${heading}-${index}`}>
-                  {heading}
-                </th>
+                <col key={`${heading}-${index}`} />
               ))}
-            </tr>
+            </colgroup>
+          )}
+          <thead>
+            {tableKind === "care-plan" && headings.length === 7 ? (
+              <>
+                <tr>
+                  {headings.slice(0, 3).map((heading, index) => (
+                    <th scope="col" rowSpan={2} key={`${heading}-${index}`}>
+                      {heading}
+                    </th>
+                  ))}
+                  <th scope="colgroup" colSpan={2}>Interventions</th>
+                  <th scope="colgroup" colSpan={2}>Évaluation</th>
+                </tr>
+                <tr>
+                  {headings.slice(3).map((heading, index) => (
+                    <th scope="col" key={`${heading}-${index + 3}`}>
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </>
+            ) : (
+              <tr>
+                {headings.map((heading, index) => (
+                  <th scope="col" key={`${heading}-${index}`}>
+                    {heading}
+                  </th>
+                ))}
+              </tr>
+            )}
           </thead>
 
           <tbody>
@@ -260,25 +296,6 @@ function TableSection({ title, headings = [], rows = [], tableKind = "" }) {
   );
 }
 
-function EvaluationRows({ rows }) {
-  if (!rows?.length) return null;
-
-  return (
-    <TableSection
-      title="Évaluations successives et réajustements"
-      headings={[
-        "Date et diagnostic concerné",
-        "Objectif et indicateur attendus",
-        "Résultat observé et analyse",
-        "Décision de suivi",
-        "État d’atteinte et réajustement"
-      ]}
-      rows={rows}
-      tableKind="plan"
-    />
-  );
-}
-
 /* ===== CONTENU DU PDF ===== */
 
 function ReportDocument({
@@ -290,7 +307,7 @@ function ReportDocument({
   relationshipRows = [],
   realDiagnosisRows = [],
   riskDiagnosisRows = [],
-  objectiveRows = [],
+  interventionRows = [],
   medicalRows = [],
   planRows = [],
   headings = [],
@@ -309,14 +326,6 @@ function ReportDocument({
 
   const filledNeedSections = needSections.filter(section =>
     section.rows?.length
-  );
-
-  const evaluationRows = planRows.filter(row =>
-    safeText(row?.[0]).startsWith("ÉVALUATION DE SUIVI")
-  );
-
-  const carePlanRows = planRows.filter(row =>
-    !safeText(row?.[0]).startsWith("ÉVALUATION DE SUIVI")
   );
 
   return (
@@ -442,12 +451,14 @@ function ReportDocument({
         </div>
 
         <TableSection
-          title="Objectifs et interventions par besoin"
+          title="Planification des interventions"
           headings={[
-            "Objectifs de soins",
-            "Interventions infirmières"
+            "Actions attendues par ordre de priorité",
+            "Sources de difficultés",
+            "Modes de suppléance",
+            "Interventions"
           ]}
-          rows={objectiveRows}
+          rows={interventionRows}
         />
 
         <TableSection
@@ -466,30 +477,19 @@ function ReportDocument({
         />
 
         <TableSection
-          title="Plans de soins associés aux diagnostics"
-          headings={headings.length === 5 ? headings : [
-            "Plan / diagnostic / date",
-            "Objectif et indicateur attendu",
-            "Interventions infirmières",
-            "Soins prescrits / collaboration",
-            "Évaluation et réajustement"
+          title="Plan de soins infirmiers"
+          headings={headings.length === 7 ? headings : [
+            "Date",
+            "Problème de soins infirmiers",
+            "Objectifs de soins (actions attendues)",
+            "Date et heure",
+            "Nature",
+            "Date et heure",
+            "Résultats"
           ]}
-          rows={carePlanRows}
-          tableKind="plan"
+          rows={planRows}
+          tableKind="care-plan"
         />
-
-        {/* 04 - ÉVALUATION */}
-        <div className="report-chapter-label">
-          04 · Évaluation et suivi
-        </div>
-
-        <EvaluationRows rows={evaluationRows} />
-
-        <div className="report-callout">
-          <strong>Traçabilité :</strong> chaque évaluation doit être datée et
-          fondée sur des données observées. Les écarts entre résultats attendus
-          et obtenus doivent être analysés et les décisions de suivi documentées.
-        </div>
 
         <footer className="report-footer">
           <span>
