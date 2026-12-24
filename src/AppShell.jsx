@@ -31,7 +31,9 @@ const onboardingSteps = [
 const roleLabels = { student: "Étudiant", supervisor: "Encadreur", admin: "Administrateur" };
 
 export function AppShell({ onReady }) {
-  const publicLanding = new URLSearchParams(window.location.search).get("landing") === "promo";
+  const params = new URLSearchParams(window.location.search);
+  const isGitHubPages = import.meta.env.PROD && window.location.hostname.endsWith(".github.io");
+  const publicLanding = params.get("landing") === "promo" || (isGitHubPages && !params.has("auth"));
   const [view, setView] = useState("landing");
   const [supervisorMode, setSupervisorMode] = useState(false);
   const [onboardingStep, setOnboardingStep] = useState(null);
