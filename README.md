@@ -83,7 +83,9 @@ Pour vérifier la version de production :
    npm run build
    npm run preview
 
-Le site prêt à être publié est généré dans le dossier `dist/`. Pour GitHub Pages, configurez la source de publication sur **GitHub Actions** ; le workflow du dépôt construit et publie ce dossier. Sur GitHub Pages, la page publique s’affiche par défaut ; ses liens permettent d’accéder à la connexion et à la création de compte. En local, `?landing=promo` ouvre cette même page. Ne pas ouvrir directement `index.html` : Vite doit compiler les modules React.
+Le site prêt à être publié est généré dans le dossier `dist/`. Pour GitHub Pages, configurez la source de publication sur **GitHub Actions** ; le workflow du dépôt construit et publie ce dossier. Sur GitHub Pages, la page publique s’affiche par défaut ; ses liens permettent d’accéder à la connexion et à la création de compte. En local, `?landing=promo` ouvre cette même page.
+
+Pour activer la connexion sur GitHub Pages, ajoutez la variable de dépôt `VITE_SUPABASE_URL` et le secret de dépôt `VITE_SUPABASE_ANON_KEY` dans **Settings → Secrets and variables → Actions**. Le workflow les transmet au build. Utilisez uniquement la clé `anon` publique de Supabase, jamais la clé `service_role`. Sans ces paramètres, le formulaire indique que la connexion est indisponible. Ne pas ouvrir directement `index.html` : Vite doit compiler les modules React.
 
 ⚠️ Avertissement important
 

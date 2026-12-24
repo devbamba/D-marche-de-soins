@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "./lib/supabaseClient.js";
+import { supabase, supabaseConfigured } from "./lib/supabaseClient.js";
 import { ThemeToggle } from "./ThemeToggle.jsx";
 
 export function AuthScreen() {
@@ -18,6 +18,10 @@ export function AuthScreen() {
   async function submit(event) {
     event.preventDefault();
     setMessage("");
+    if (!supabase) {
+      setMessage("La connexion n’est pas configurée pour ce site. Contactez son administrateur.");
+      return;
+    }
     setLoading(true);
     try {
       const result = mode === "login"
@@ -59,6 +63,7 @@ export function AuthScreen() {
           </div>
           <h2 id="authTitle">{mode === "login" ? "Se connecter" : "Créer un compte"} {accountType === "supervisor" ? "encadreur" : "étudiant"}</h2>
           <p className="auth-intro">Accédez à vos dossiers et à votre espace de suivi.</p>
+          {!supabaseConfigured && <p className="auth-message" role="alert">La connexion n’est pas configurée pour cette publication. L’administrateur doit renseigner les paramètres Supabase dans GitHub Actions.</p>}
           <form onSubmit={submit}>
             <label htmlFor="authEmail">Adresse e-mail</label>
             <input id="authEmail" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required />
@@ -81,7 +86,7 @@ export function AuthScreen() {
               </button>
             </div>
             {message && <p className="auth-message" role="status">{message}</p>}
-            <button type="submit" className="btn" disabled={loading}>{loading ? "Chargement…" : mode === "login" ? "Se connecter" : `Créer mon compte ${accountType === "supervisor" ? "encadreur" : "étudiant"}`}</button>
+            <button type="submit" className="btn" disabled={loading || !supabaseConfigured}>{loading ? "Chargement…" : mode === "login" ? "Se connecter" : `Créer mon compte ${accountType === "supervisor" ? "encadreur" : "étudiant"}`}</button>
           </form>
           <button type="button" className="auth-switch" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setMessage(""); }}>
             {mode === "login"

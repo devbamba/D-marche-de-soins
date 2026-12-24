@@ -32,6 +32,7 @@ const roleLabels = { student: "Étudiant", supervisor: "Encadreur", admin: "Admi
 
 export function AppShell({ onReady }) {
   const params = new URLSearchParams(window.location.search);
+  const authRequested = params.has("auth");
   const isGitHubPages = import.meta.env.PROD && window.location.hostname.endsWith(".github.io");
   const publicLanding = params.get("landing") === "promo" || (isGitHubPages && !params.has("auth"));
   const [view, setView] = useState("landing");
@@ -152,7 +153,7 @@ export function AppShell({ onReady }) {
   }
 
   if (supabaseConfigured && !authReady) return <main className="auth-loading">Chargement de votre espace…</main>;
-  if (supabaseConfigured && !session) return <AuthScreen />;
+  if ((authRequested || supabaseConfigured) && !session) return <AuthScreen />;
 
   const displayName = session?.user?.user_metadata?.first_name
     || session?.user?.user_metadata?.given_name
