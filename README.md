@@ -26,7 +26,7 @@ La version actuelle du projet propose :
 - Histoire de la maladie : aide à la rédaction et à la structuration des informations.
 - Constantes vitales : saisie des paramètres physiologiques et calcul automatique de l'IMC.
 - Analyse et planification : besoins non satisfaits, liens entre les éléments, diagnostics, objectifs, interventions et plan de soins.
-- Accès temporairement ouvert sans création de compte ni connexion ; les dossiers peuvent être enregistrés localement dans le navigateur.
+- Création de compte et connexion via Supabase ; à l’inscription, chacun peut choisir le profil étudiant ou encadreur. Pour un projet Supabase existant, exécutez `supabase/migrations/007_self_service_supervisor_signup.sql` dans le SQL Editor afin d’activer la création automatique des profils encadreur.
 - Sauvegarde locale des brouillons et des dossiers dans le navigateur, avec export et restauration JSON.
 - Prévisualisation et impression : génération d'un document imprimable pouvant être enregistré au format PDF.
 

@@ -56,8 +56,15 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, full_name)
-  values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', ''))
+  insert into public.profiles (id, full_name, role)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    case when new.raw_user_meta_data ->> 'requested_role' = 'supervisor'
+      then 'supervisor'::public.app_role
+      else 'student'::public.app_role
+    end
+  )
   on conflict (id) do nothing;
   return new;
 end;
